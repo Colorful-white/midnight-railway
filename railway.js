@@ -530,6 +530,76 @@
     return { eye: W.add(framed, eyeOffset), target: framed, fov };
   }
 
+  // East viaduct • the sky is behind the transparent WebGL canvas.
+  const heavens=document.createElement('canvas');
+  heavens.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+  heavens.setAttribute('aria-hidden','true');
+  canvas.before(heavens);
+  let lastField='';
+  function paintSky(cam){
+    const w=canvas.width,h=canvas.height;
+    const angle=Math.atan2(cam.target[0]-cam.eye[0],cam.eye[2]-cam.target[2]);
+    const key=[w,h,angle.toFixed(3)].join();
+    if(key===lastField)return;
+    lastField=key; heavens.width=w;heavens.height=h;
+    const c=heavens.getContext('2d'), f=h*.5/Math.tan(cam.fov*Math.PI/360);
+    const grad=c.createLinearGradient(0,0,0,h*.52);
+    ['#080f2c','#152752','#354d83','#736fa0','#edab9b'].forEach((v,i)=>grad.addColorStop(i/4,v));
+    c.fillStyle=grad;c.fillRect(0,0,w,h);
+    let seed=183;
+    const rnd=()=> (seed=seed*16807%2147483647)/2147483647;
+    function bloom(x,y,r,col){
+      const g=c.createRadialGradient(x,y,0,x,y,r);
+      g.addColorStop(0,col);g.addColorStop(1,'rgba(255,209,160,0)');
+      c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);
+    }
+    for(let i=0;i<1850;i++){
+      const a=rnd()*6.283-angle, alt=rnd()*.76,k=rnd()**6;
+      if(Math.cos(a)<=0)continue;
+      const x=w*.5+Math.tan(a)*f,y=h*.5-f*alt/Math.cos(a);
+      if(x<0||x>w||y<0||y>h*.43)continue;
+      const r=(.00065+k*.0015)*h;
+      c.globalAlpha=(.45+.55*k)*Math.min(1,alt*5);
+      if(k>.78)bloom(x,y,6*r,'#ffddb988');
+      c.fillStyle=k>.5?'#fff0c5':'#d2e8ff';c.beginPath();c.arc(x,y,r,0,7);c.fill();
+      if(k>.94){c.fillRect(x-3*r,y-.3*r,r*6,.6*r);c.fillRect(x-.3*r,y-3*r,r*.6,6*r)}
+    }
+    c.globalAlpha=1;
+    const a=-.335-angle,x=w*.5+f*Math.tan(a),y=h*.5-f*.244/Math.cos(a),r=f*.034;
+    if(Math.cos(a)>0){
+      bloom(x,y,r*7,'#ffcca052');bloom(x,y,r*2.6,'#ffdeab77');
+      c.fillStyle='#fff2ca';c.beginPath();c.arc(x,y,r,0,7);c.fill();
+      for(let i=0;i<26;i++){
+        const t=rnd()*6.28,d=rnd()*.78*r;
+        c.fillStyle='#e29e5915';c.beginPath();c.arc(x+d*Math.cos(t),y+d*Math.sin(t),rnd()*.21*r,0,7);c.fill()
+      }
+    }
+  }
+  function moonHills(){
+    const m=new W.Mesh();
+    let seed=67;
+    const rnd=()=> (seed=seed*16807%2147483647)/2147483647;
+    for(let j=0;j<2;j++){
+      const ridge=x=>[x,(j?26:46)+Math.sin(x*.033+j)*8+Math.cos(x*.071)*4+rnd()*4, j?365:246];
+      let p=ridge(11600);
+      for(let x=11612;x<12800;x+=12){
+        const q=ridge(x);
+        m.quad(p,q,[x,-14,q[2]+74],[x-12,-14,p[2]+74],j?[.22,.30,.44]:[.50,.45,.66]);
+        p=q;
+      }
+    }
+    for(let i=0;i<130;i++){
+      const cx=11900+600*rnd(),cz=475+150*rnd();
+      for(let k=0;k<6;k++){
+        const x=cx+18*rnd(),z=cz+13*rnd(),y=W.groundHeight(x,z);
+        if(W.nearRail(x,z,21))continue;
+        const h=2+rnd()**2*8;
+        m.box(x,y-.24,z,.22,h*.5,.22,[.22,.16,.16]);
+        for(let l=0;l<4;l++)m.cone(x,y+h*(.12+l*.166),z,h*(.23-l*.037),0,h*.42,[.095,.22+l*.025,.23+l*.03],7);
+      }
+    }
+    return m.data;
+  }
   const vertexSource = `
     attribute vec3 position;
     attribute vec3 normal;
@@ -537,6 +607,8 @@
     attribute float glow;
     uniform mat4 projection, camera;
     uniform vec3 offset, sun;
+    uniform vec4 trackLamp;
+    varying vec2 lampRelative;
     uniform vec2 heading;
     uniform float modelScale;
     uniform vec4 seasonGround, seasonGrass, seasonTrees;
@@ -574,6 +646,9 @@
       emission = glow;
       depth = length(point.xyz);
       location = world;
+      // Subtract in vertex precision before interpolating at large map coordinates.
+      vec2 lampDelta=world.xz-trackLamp.xy;
+      lampRelative=vec2(dot(lampDelta,trackLamp.zw),dot(lampDelta,vec2(-trackLamp.w,trackLamp.z)));
       seaPosition = world - vec3(${W.sea.x.toFixed(1)},0.0,${W.sea.z.toFixed(1)});
       bankPosition = position;
       valleyLocal = world - vec3(${W.dream.basin[0].toFixed(1)},0.0,${W.dream.basin[1].toFixed(1)});
@@ -586,6 +661,8 @@
     #else
     precision mediump float;
     #endif
+    varying vec2 lampRelative;
+    uniform float eastLight;
     uniform vec3 light, mist, pointTint;
     uniform float night, fogStart, fogRange, rippleTime, aquarium;
     uniform vec4 seaPhase;
@@ -652,6 +729,7 @@
       }
       if (emission < -1.5) {
         float alpha = clamp(-emission - 2.0, 0.0, 1.0);
+        if(eastLight<0.0 && abs(location.y-.003)<.0001) alpha*=1.0-.45*eastLight;
         vec3 transparentColor = shade * light;
         if (alpha>.13 && alpha<.15 && abs(seaPosition.y-${W.sea.surface.toFixed(1)})<.03 && abs(seaPosition.x)<190.0 && abs(seaPosition.z)<140.0) {
           float pattern = seaPosition.x*.35+sin(seaPosition.z*.22);
@@ -695,6 +773,21 @@
         float caustic = band*band;
         color += vec3(.13,.17,.12) * caustic * aquarium;
       }
+      if(eastLight>0.0){
+        vec3 baseColor=color;
+        float along=lampRelative.x;
+        float across=abs(lampRelative.y);
+        float beam=smoothstep(1.,2.,along)*(1.-smoothstep(2.,15.,along))*(1.-smoothstep(0.,1.+max(0.,along)*.28,across));
+        float spill=(1.-smoothstep(5.,8.,abs(along+5.6)))*(1.-smoothstep(.5,4.2,across));
+        color+=lamp*(beam*.65+spill*.23+max(emission,0.)*.72);
+        color+=vec3(.035,.06,.12)*shade.g;
+        if(emission<-.27)color*=.92+.08*sin(valleyLocal.x*.55+sin(valleyLocal.z*.83));
+        float veil=smoothstep(12.,205.,depth)*.56;
+        color=mix(color,vec3(.36,.44,.70),veil);
+        color=mix(baseColor,color,eastLight);
+      }else if(eastLight<0.0){
+        color-=eastLight*(vec3(.32,.19,.10)*shade.r+vec3(.036,.028,.042));
+      }
       float air = smoothstep(fogStart, fogStart + fogRange, depth) * .72;
       air = mix(air,smoothstep(fogStart,fogStart+fogRange,depth)*.999,aquarium);
       air *= mix(clamp(1.05 - location.y * .009, .74, 1.1),1.0,aquarium);
@@ -727,7 +820,7 @@
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
     gl.useProgram(program);
-    const uniforms = Object.fromEntries(['projection','camera','offset','sun','heading','modelScale','light','mist','night','fogStart','fogRange','aquarium','rippleTime','seaPhase','seaShine','seaAngles','pointScale','pointTint','seasonGround','seasonGrass','seasonTrees','snowCover','valleyCloud','valleyPhase','bankSize','bankLean','bankEye','bankTint','bankTexture','valleyAir','valleyEye','floorDrift']
+    const uniforms = Object.fromEntries(['eastLight','trackLamp','projection','camera','offset','sun','heading','modelScale','light','mist','night','fogStart','fogRange','aquarium','rippleTime','seaPhase','seaShine','seaAngles','pointScale','pointTint','seasonGround','seasonGrass','seasonTrees','snowCover','valleyCloud','valleyPhase','bankSize','bankLean','bankEye','bankTint','bankTexture','valleyAir','valleyEye','floorDrift']
       .map(name => [name, gl.getUniformLocation(program,name)]));
     const attributes = ['position','normal','color','glow'].map(name => gl.getAttribLocation(program,name));
     for (const location of attributes) gl.enableVertexAttribArray(location);
@@ -973,6 +1066,7 @@
       }
       drawTransparent(sea.water);
     }
+    let hills;
     let lastSky = '';
     let lastSeason = null;
     return function render(minute, distance, cam, aspect, seconds, season) {
@@ -996,6 +1090,21 @@
         night:W.mix(ordinarySky.night,.24,seaAmount) };
       const nearSea = Math.hypot(cam.target[0]-W.sea.x,cam.target[2]-W.sea.z)<430;
       const rgb = values => values.map(Math.round).join(',');
+      // Fade over the first and last minute. Keep the original clock and camera.
+      const east = W.smooth(W.clamp(Math.min(minute-1327,1334-minute),0,1));
+      heavens.hidden = !east || view!=='cabin';
+      if (!heavens.hidden) {
+        heavens.style.opacity = east;
+        paintSky(cam);
+      }
+      root.classList.toggle('warm',east>0);
+      gl.uniform1f(uniforms.eastLight,east);
+      if (east) {
+        const pos=W.position(distance), dir=W.heading(distance);
+        gl.uniform4f(uniforms.trackLamp,pos[0],pos[2],dir[0],dir[2]);
+        sky.light=blend(sky.light,[.26,.46,.83],east);
+        sky.horizon=blend(sky.horizon,[135,127,177],east);
+      }
       const backdrop = 'linear-gradient(rgb(' + rgb(sky.top) + '),rgb(' + rgb(sky.horizon) + ') 69%)';
       if (lastSky !== backdrop) {
         root.style.background = backdrop;
@@ -1035,6 +1144,14 @@
       gl.uniform2f(uniforms.seaShine,Math.sin(shinePhase),Math.cos(shinePhase));
       const angle=p=>W.wrap(p+Math.PI,Math.PI*2)-Math.PI;
       gl.uniform3f(uniforms.seaAngles,angle(phaseA),angle(phaseB),angle(shinePhase));
+      // Keep the ridges and trees in place until outside the far clip plane.
+      if (Math.abs(cam.eye[0]-12200)<1255 && Math.abs(cam.eye[2]-440)<855) {
+        hills ||= buffer(moonHills());
+        draw(hills);
+      } else if (hills) {
+        gl.deleteBuffer(hills.handle);
+        hills=null;
+      }
       for (const mesh of localScenery(cam.target,valleyAmount>0)) draw(mesh);
       if (season.id==='spring' && Seasons.nearFlowers(cam.target)) {
         springFlowers ||= buffer(Seasons.springFlowers());
@@ -1066,6 +1183,11 @@
       if (flurry>0) {
         Seasons.snow(seconds,flurry,snowData);
         drawPoints(snow,snowData,cam.fov,[.93,.96,1]);
+      }
+      if(east && view==='cabin'){
+        gl.uniform1f(uniforms.eastLight,-east);
+        gl.uniform3fv(uniforms.sun,W.unit(blend([-.61,.80,-.34],[.32,.91,.48],east)));
+        sky.light=blend(sky.light,[1.35,1.16,1.04],east);
       }
       if (view==='cabin') drawCabin(aspect,sky,seconds);
     };

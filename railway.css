@@ -146,3 +146,6 @@ h1{font:600 clamp(19px,2.4vw,31px)/1.14 "Songti SC","SimSun",serif;letter-spacin
 .menu-actions svg{width:17px;height:17px}
 .menu-actions button[aria-pressed="true"]{background:#d9bb7840;color:#fff1cc}
 @media(max-height:475px){:root{--dock-bottom:max(9px,calc(env(safe-area-inset-bottom) + 6px))}}
+
+.warm .carriage div{box-shadow:0 0 0 10px #3c2119,0 0 0 100vmax #321c18,inset 0 0 0 3px #d9995d,inset 0 8px 38px #28153977,inset 0 -26px 48px #ffab562b}
+.warm:not(.is-cabin) .ticket{top:max(100px,calc(env(safe-area-inset-top) + 84px));bottom:auto}
