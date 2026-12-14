@@ -652,7 +652,8 @@
       seaPosition = world - vec3(${W.sea.x.toFixed(1)},0.0,${W.sea.z.toFixed(1)});
       bankPosition = position;
       valleyLocal = world - vec3(${W.dream.basin[0].toFixed(1)},0.0,${W.dream.basin[1].toFixed(1)});
-      gl_Position = projection * point;
+      // The valley sky triangle sits at the back of the depth buffer.
+      gl_Position = glow < -8.0 ? vec4(position.xy,.99999,1.0) : projection * point;
       gl_PointSize = clamp(normal.x * pointScale / max(.1, -point.z), 1.0, 40.0);
     }`;
   const fragmentSource = `
@@ -677,13 +678,46 @@
     varying vec3 shade;
     varying vec3 location, seaPosition, bankPosition, valleyLocal;
     varying float depth, emission;
+    uniform sampler2D atmosphere;
+    uniform vec4 skyFrame;
+    uniform float moonAir;
+    float weather(vec2 uv) { return texture2D(atmosphere,uv).r; }
+    vec3 valleySky(vec2 screen) {
+      // Camera faces horizontally. Project onto a cylinder to keep stars fixed on bends.
+      vec2 ray=screen*skyFrame.xy;
+      vec2 uv=vec2(atan(ray.x)+skyFrame.z,ray.y*inversesqrt(1.0+ray.x*ray.x));
+      float high=smoothstep(.01,.46,uv.y);
+      vec3 sky=mix(vec3(.46,.48,.64),vec3(.036,.075,.17),pow(high,.53));
+      sky+=vec3(.06,.016,.045)*exp(-abs(uv.y-.13)*9.);
+      vec3 stars=texture2D(atmosphere,uv*1.21).rgb;
+      sky+=(stars.g*vec3(.74,.80,.92)+stars.b*vec3(.32,.39,.55))*smoothstep(.07,.24,uv.y);
+      vec2 lunar=(uv-vec2(-.197,.304))/.024;
+      float radius=length(lunar);
+      sky+=vec3(.21,.265,.34)*exp(-radius*.28)+vec3(.32,.29,.20)*exp(-radius*1.12);
+      float maria=weather(lunar*.24+.14);
+      vec3 disk=vec3(1.,.968,.857)*(.90+.22*maria-.086*radius+.053*lunar.x);
+      sky=mix(sky,disk,1.-smoothstep(.94,1.025,radius));
+      // Two winds at separate altitudes, phases wrap exactly at the tile boundary.
+      vec2 p=uv*vec2(.52,2.15);
+      float veil=weather(p+vec2(skyFrame.w,0.));
+      float wisps=weather(p*vec2(1.84,2.7)+vec2(skyFrame.w*2.,veil*.28));
+      float cloud=smoothstep(.45,.75,veil*.72+wisps*.28)*.49;
+      vec3 silver=vec3(.39,.47,.65)+vec3(.52,.5,.42)*exp(-radius*.17);
+      return mix(sky,silver,cloud*(1.-.68*smoothstep(.22,.49,uv.y)));
+    }
     float fogDensity(vec3 p) {
       vec3 q = p * vec3(3.1,2.5,3.3) + vec3(bankTexture.x,0.0,bankTexture.y);
       float winding = sin(q.x + 1.45*sin(q.z*.91+valleyPhase.x)+q.y*.75);
       float curls = cos(q.z*1.85-q.x*.74+.92*sin(q.y*1.88+valleyPhase.y));
       float grain = sin(q.x*2.21+q.z*1.53+q.y*1.85);
       float folds = smoothstep(-.80,.80,.55*winding+.31*curls+.14*grain);
-      return max(0.0,1.0-dot(p,p)) * mix(.48,1.23,folds);
+      vec2 uv = q.xy*vec2(.17,.21)+q.z*vec2(.064,.038)+valleyPhase*.052;
+      uv.y+=.18*(weather(vec2(uv.x*.85,q.z*.07)+valleyPhase*.08)-.5);
+      float erosion = weather(uv)+.35*weather(uv*2.8+valleyPhase.yx*.062);
+      float roll=weather(vec2(uv.x*1.52,bankTexture.y+q.z*.055)+valleyPhase*.094);
+      p.y+=.68*(roll-.52);
+      float core = max(0.,1.-dot(p,p));
+      return core*mix(.08,1.53,smoothstep(.42,.98,erosion*.84+folds*.21));
     }
     float bedThickness(vec3 center,vec3 size) {
       // Limit the cloud integral to the opaque surface receiving the fog.
@@ -700,9 +734,16 @@
       if (b <= a) return 0.0;
       vec3 centerSample = closest+ray*(a+b)*.5;
       float creases = .75+.25*sin(centerSample.x*4.7+sin(centerSample.z*3.1+valleyPhase.x)*1.63+valleyPhase.y);
-      return max(0.0,(b-a)*(radius-(b*b+a*b+a*a)/3.0))*creases;
+      vec2 uv=centerSample.xz*vec2(.71,.54)+valleyPhase*.052;
+      float swell = weather(uv)*.72+weather(uv*2.7-valleyPhase*.067)*.28;
+      return max(0.0,(b-a)*(radius-(b*b+a*b+a*a)/3.0))*creases*
+        mix(.48,1.72,smoothstep(.31,.76,swell));
     }
     void main() {
+      if (emission < -8.0) {
+        gl_FragColor = vec4(valleySky(bankPosition.xy)*moonAir,moonAir);
+        return;
+      }
       if (pointScale > 0.0) {
         float edge = 1.0 - smoothstep(.10, .49, distance(gl_PointCoord, vec2(.5)));
         gl_FragColor = vec4(mix(pointTint, mist, night * .52), edge * emission);
@@ -724,7 +765,13 @@
         float distanceFade = 1.0-smoothstep(370.0,620.0,depth);
         float alpha = (1.0-exp(-thickness*1.94*valleyCloud))*distanceFade;
         vec3 bankLight = bankTint*mix(.68,.95,smoothstep(-.67,.68,p1.y));
-        gl_FragColor = vec4(mix(bankLight,mist,.37),alpha);
+        // Break up long banks in world space rather than stretching detail with their width.
+        vec2 driftUV=valleyLocal.xz*.009+valleyPhase*.061;
+        float eddies=weather(driftUV)*.66+weather(driftUV*2.36-valleyPhase*.08)*.34;
+        alpha*=mix(.46,1.15,smoothstep(.27,.69,eddies))*smoothstep(.0,.46,halfChord);
+        float silver = smoothstep(-.46,.67,p1.y+.38*thickness+.74*(eddies-.48));
+        bankLight = mix(bankLight*.71,bankTint*1.10,silver);
+        gl_FragColor = vec4(mix(bankLight,mist,.18),alpha);
         return;
       }
       if (emission < -1.5) {
@@ -800,7 +847,12 @@
         float deepBed = bedThickness(vec3(4.0,-21.0,12.0)+floorDrift,vec3(194.0,29.0,89.0));
         float shallows = bedThickness(vec3(-58.0,-12.0,43.0)+floorDrift*.64,vec3(135.0,17.0,57.0));
         float coverage = 1.0-exp(-(deepBed*.49+shallows*.41)*valleyAir);
-        color = mix(color,mix(mist,vec3(.57,.57,.72),.64),coverage);
+        float distanceVeil=smoothstep(55.,340.,depth);
+        float crest=smoothstep(18.,106.,valleyLocal.y);
+        vec3 moonlight=vec3(.115,.158,.247)*(.32+.68*crest);
+        color+=moonAir*distanceVeil*moonlight;
+        vec3 vapor=mix(vec3(.33,.405,.56),vec3(.72,.79,.91),smoothstep(.1,1.,coverage));
+        color=mix(color,vapor,coverage);
       }
       gl_FragColor = vec4(color,1.0);
     }`;
@@ -820,7 +872,7 @@
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
     gl.useProgram(program);
-    const uniforms = Object.fromEntries(['eastLight','trackLamp','projection','camera','offset','sun','heading','modelScale','light','mist','night','fogStart','fogRange','aquarium','rippleTime','seaPhase','seaShine','seaAngles','pointScale','pointTint','seasonGround','seasonGrass','seasonTrees','snowCover','valleyCloud','valleyPhase','bankSize','bankLean','bankEye','bankTint','bankTexture','valleyAir','valleyEye','floorDrift']
+    const uniforms = Object.fromEntries(['skyFrame','moonAir','eastLight','trackLamp','projection','camera','offset','sun','heading','modelScale','light','mist','night','fogStart','fogRange','aquarium','rippleTime','seaPhase','seaShine','seaAngles','pointScale','pointTint','seasonGround','seasonGrass','seasonTrees','snowCover','valleyCloud','valleyPhase','bankSize','bankLean','bankEye','bankTint','bankTexture','valleyAir','valleyEye','floorDrift']
       .map(name => [name, gl.getUniformLocation(program,name)]));
     const attributes = ['position','normal','color','glow'].map(name => gl.getAttribLocation(program,name));
     for (const location of attributes) gl.enableVertexAttribArray(location);
@@ -832,6 +884,11 @@
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), usage);
       return { handle, count: data.length / 10 };
     }
+    // WebGL 1 requires a complete sampler even when outside the valley.
+    const cloudMap=gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D,cloudMap);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
     const ground = buffer(W.terrain);
     const scenery = buffer(W.scenery);
     const engine = buffer(W.engine);
@@ -1005,8 +1062,14 @@
     }
     function prepareValley() {
       if (dreamValley) return;
+      const {size,pixels}=Valley.nightAtlas();
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,size,size,0,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
       dreamValley = Object.fromEntries(Object.entries(Valley.create()).map(([name,data]) => [name,buffer(data)]));
     }
+    const skyTriangle=buffer([[-1,-1],[3,-1],[-1,3]].flatMap(([x,y]) =>
+      [x,y,0, 0,0,1, 0,0,0,-9]));
     function drawValleyClouds(amount,eye,seconds) {
       const ordered = Valley.cloudVolumes(seconds).map(volume => {
         const delta = W.sub(eye,volume.center);
@@ -1073,6 +1136,9 @@
       const ordinarySky = lighting(minute);
       const seaAmount = MintSea.influence(cam.target);
       const valleyAmount = Valley.influence(cam.target);
+      // Keep the moon above the valley only, including the approach and departure.
+      const moonAir = valleyAmount * W.smooth(W.clamp(
+        Math.min(minute-W.dream.minute+1,W.dream.minute+W.dream.duration+1-minute),0,1));
       const underwater = view==='cabin' ? seaAmount*W.smooth(W.clamp((W.sea.surface-cam.eye[1])/3.2,0,1)) : 0;
       const horizonShift = 1-seaAmount*.82;
       const springMist = season.id==='spring' ? Seasons.springMist(minute,cam.eye[1])*(1-seaAmount) : 0;
@@ -1123,6 +1189,7 @@
       gl.uniform1f(uniforms.fogRange,W.mix(W.mix(airRange,365,valleyAmount),60,underwater));
       gl.uniform1f(uniforms.aquarium,underwater);
       gl.uniform1f(uniforms.valleyAir,valleyAmount);
+      gl.uniform1f(uniforms.moonAir,moonAir);
       if (season!==lastSeason) {
         gl.uniform4fv(uniforms.seasonGround,season.ground);
         gl.uniform4fv(uniforms.seasonGrass,season.grass);
@@ -1134,6 +1201,15 @@
       // Bounded angles on highp GPUs; unit rotors on mediump GPUs avoid rounded, frozen time.
       const seaSeconds=reducedMotion.matches ? 0 : seconds;
       if (valleyAmount>0) {
+        prepareValley();
+        if (moonAir && view==='cabin') {
+          const tilt=Math.tan(cam.fov*Math.PI/360);
+          const yaw=Math.atan2(cam.target[0]-cam.eye[0],cam.eye[2]-cam.target[2]);
+          gl.uniform4f(uniforms.skyFrame,tilt*aspect,tilt,yaw,(seaSeconds/850)%1);
+          gl.depthMask(false);
+          draw(skyTriangle);
+          gl.depthMask(true);
+        }
         const phase = seaSeconds*.034;
         gl.uniform2f(uniforms.valleyPhase,Math.sin(phase),Math.cos(phase));
         gl.uniform3fv(uniforms.valleyEye,W.sub(cam.eye,[W.dream.basin[0],0,W.dream.basin[1]]));
@@ -1163,9 +1239,7 @@
         drawSeaAnimals(reducedMotion.matches ? 0 : seconds);
       }
       if (valleyAmount>0) {
-        prepareValley();
         draw(dreamValley.objects);
-        if (view==='cabin') draw(dreamValley.moon);
       }
       if (view === 'aerial') {
         for (let i = 0; i < 4; i++) {

@@ -148,6 +148,51 @@ const DreamValley = (() => {
     [5272,406,130,49,5,7,[.56,.59,.76],.08,1]
   ];
 
+  // A tileable cloud field (red), pinpoints (green) and their soft halos (blue).
+  // Shared by all viewpoints. No per-frame texture uploads.
+  function nightAtlas() {
+    const size = 512, pixels = new Uint8Array(size*size*4);
+    const field = new Float32Array(size*size);
+    let seed = 2253;
+    const random = () => (seed=seed*16807%2147483647)/2147483647;
+    for (let n=4, weight=.49; n<=128; n*=2, weight*=.53) {
+      const grid = Float32Array.from({length:n*n},random);
+      for (let y=0;y<size;y++) {
+        const v=y*n/size, row=Math.floor(v), fy=W.smooth(v-row);
+        const top=row*n, bottom=((row+1)%n)*n;
+        for (let x=0;x<size;x++) {
+          const u=x*n/size, a=Math.floor(u), b=(a+1)%n, fx=W.smooth(u-a);
+          field[y*size+x]+=weight*W.mix(W.mix(grid[top+a],grid[top+b],fx),
+            W.mix(grid[bottom+a],grid[bottom+b],fx),fy);
+        }
+      }
+    }
+    for(let i=0;i<field.length;i++) {
+      pixels[i*4]=Math.min(255,field[i]*255);
+      pixels[i*4+3]=255;
+    }
+    for(let i=0;i<265;i++) {
+      const x=Math.floor(random()*size), y=Math.floor(random()*size);
+      const power=.22+.78*random()**3;
+      for(let j=-4;j<=4;j++) for(let k=-4;k<=4;k++) {
+        const at=4*(((y+j+size)%size)*size+(x+k+size)%size);
+        const d=j*j+k*k;
+        pixels[at+1]=Math.max(pixels[at+1],255*power*Math.exp(-d/(.38+.5*power)));
+        pixels[at+2]=Math.max(pixels[at+2],135*power*power*Math.exp(-d*.23));
+      }
+    }
+    return {size,pixels};
+  }
+
+  const mistLayers = [
+    [5690,422,155,45,19,16,[.62,.72,.91],.36,-6],
+    [5600,411,118,37,39,12,[.54,.64,.82],.23,8],
+    [5752,518,105,53,5,12,[.68,.76,.94],.46,4],
+    [5566,501,94,48,8,12,[.62,.69,.86],.36,-7],
+    [5915,511,128,51,12,14,[.64,.67,.83],.25,6],
+    [5350,455,152,45,13,15,[.59,.69,.87],.32,-3]
+  ];
+
   function cloudProxy() {
     const mesh = new W.Mesh(), rows = 14, sides = 32;
     const sample = (row,side) => {
@@ -164,22 +209,12 @@ const DreamValley = (() => {
   }
 
   function create() {
-    const objects=new W.Mesh(), halos=new W.Mesh(), moon=new W.Mesh();
+    const objects=new W.Mesh(), halos=new W.Mesh();
     lanterns(objects,halos);
     groves(objects);
     stonePath(objects);
     cottage(objects,halos);
-    const [moonX,moonZ] = worldPoint(5260,234);
-    const moonPoint = (ring,side) => {
-      const angle = side*Math.PI/8;
-      const latitude = ring*Math.PI/12;
-      return [moonX+4.3*Math.sin(latitude)*Math.cos(angle), 95+4.3*Math.cos(latitude),
-        moonZ+4.3*Math.sin(latitude)*Math.sin(angle)];
-    };
-    for (let ring=0;ring<12;ring++) for (let side=0;side<16;side++) {
-      moon.quad(moonPoint(ring,side),moonPoint(ring+1,side),moonPoint(ring+1,side+1),moonPoint(ring,side+1),[.68,.71,.83],.12);
-    }
-    return {objects:objects.data,halos:halos.data,cloud:cloudProxy(),moon:moon.data};
+    return {objects:objects.data,halos:halos.data,cloud:cloudProxy()};
   }
 
   function floorDrift(seconds) {
@@ -192,12 +227,12 @@ const DreamValley = (() => {
 
   function cloudVolumes(seconds) {
     const drift = wispsDrift(seconds);
-    return strands.map(([x,z,width,length,base,height,tint,density,lean]) => {
+    return strands.concat(mistLayers).map(([x,z,width,length,base,height,tint,density,lean]) => {
       return { center:W.add([x+offsetX,base,z+offsetZ],drift), size:[width,height,length], tint, density, lean };
     });
   }
 
   const warmth = ([x]) => ease(x-offsetX,5710,6125);
 
-  return {influence,overhead,create,cloudVolumes,floorDrift,warmth};
+  return {nightAtlas,influence,overhead,create,cloudVolumes,floorDrift,warmth};
 })();
