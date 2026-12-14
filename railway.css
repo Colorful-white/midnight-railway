@@ -149,3 +149,71 @@ h1{font:600 clamp(19px,2.4vw,31px)/1.14 "Songti SC","SimSun",serif;letter-spacin
 
 .warm .carriage div{box-shadow:0 0 0 10px #3c2119,0 0 0 100vmax #321c18,inset 0 0 0 3px #d9995d,inset 0 8px 38px #28153977,inset 0 -26px 48px #ffab562b}
 .warm:not(.is-cabin) .ticket{top:max(100px,calc(env(safe-area-inset-top) + 84px));bottom:auto}
+
+.prop-hint{font-size:12px;color:var(--muted);line-height:1.7;margin:6px 0 0}
+#keepsake{position:absolute;transform:translate(-50%,-50%);min-width:44px;min-height:44px;padding:0;border-radius:12px;background:transparent}
+#journey:not(.is-cabin) #keepsake{display:none}
+#keepsake:hover,#keepsake:focus-visible{background:radial-gradient(ellipse,#f8d99326,transparent 75%)}
+#memories{color-scheme:light;width:min(820px,95vw);max-width:96vw;max-height:94dvh;margin:auto;padding:0;color:#382f26;background:#f7efdc;border:1px solid #bfa378;border-radius:13px;box-shadow:0 22px 90px #060b0bc9;font:14px/1.6 "Microsoft YaHei",sans-serif;overscroll-behavior:contain}
+#memories::backdrop{background:#09181588;backdrop-filter:blur(6px)}
+#memories header,#memories footer,.note-meta{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#memories header{background:#203e38;color:#f8e9c4;padding:6px 15px 6px 25px;border-bottom:3px double #b99c62}
+#memory-title{margin:0;font:600 20px Georgia,"Songti SC",SimSun,serif;letter-spacing:.18em}
+#memories button{border-radius:6px;min-height:40px;padding:4px 12px}
+#memories button:disabled{opacity:.46;cursor:default}
+#memories button:focus-visible{outline:2px solid #ae8449;outline-offset:-2px}
+#memories button:not(:disabled):hover{background:#b2976024}
+#memory-close{font-size:24px;line-height:1}
+.journal{display:grid;grid-template-columns:205px 1fr;height:min(61vh,520px);height:min(62dvh,520px);min-height:195px}
+.journal aside{display:flex;flex-direction:column;gap:10px;min-height:0;padding:16px;background:#e7deca;border-right:1px solid #b69b7959}
+#memories #new-note,#memories #done{background:#31534a;color:#fff4d7}
+#memories #new-note:hover,#memories #done:hover{background:#42675c}
+#notes{flex:1;overflow:auto;font-size:13px;color:#76634b}
+#notes button{display:block;width:100%;text-align:left;margin-bottom:4px}
+#notes strong,#notes small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#notes [aria-current=true]{background:#fff9e8;color:#23493e}
+#paper{display:flex;flex-direction:column;min-width:0;min-height:0;padding:12px clamp(16px,4vw,38px);background:linear-gradient(90deg,#b2997036,transparent 16px),linear-gradient(135deg,#fff9e9,#f4ead4)}
+#directory{display:none}
+.note-meta{font-size:12px;color:#766047;min-height:36px;flex-wrap:wrap}
+#saved{color:#456553}
+#paper input,#paper textarea{display:block;width:100%;color:#352e25;outline:none;border:0;border-radius:0;background:transparent;resize:none;font:17px/32px "Songti SC",SimSun,serif;padding:0}
+#paper #subject{font-size:21px;font-weight:600;margin:4px 0 10px}
+#paper #story{flex:1;min-height:40px;background:repeating-linear-gradient(transparent 0 31px,#b699703a 31px 32px);overflow-wrap:anywhere}
+#paper footer{margin-top:10px}
+#erase{color:#904d3b}
+#done{margin-left:auto}
+.local-note{padding:8px 16px;font-size:12px;border-top:1px solid #bbaa895e;text-align:center;color:#695a45}
+.album-page{padding:clamp(16px,5vw,40px);background:#233e39;touch-action:pan-y pinch-zoom}
+.album-page figure{max-width:fit-content;margin:auto;padding:14px;background:#fff8e9;box-shadow:0 7px 24px #07171266;text-align:center}
+.album-page svg{width:min(54vw,340px);margin:auto;background:linear-gradient(#acc3c5,#f4e6c5)}
+.album-page p{margin:14px auto 2px;letter-spacing:.1em;color:#6c604d}
+#print{max-width:100%;max-height:58dvh;object-fit:contain}
+.album-page footer{color:#fbebc7;margin-top:12px}
+@media(max-width:620px){
+ .journal{display:block;height:min(67dvh,610px)}
+ .journal aside,#paper{height:100%}
+ .journal:not(.directory) aside,.journal.directory #paper{display:none}
+ #memories #directory{display:block;padding:0 4px}
+ .note-meta{gap:4px}
+ #paper{padding:6px 14px 12px}
+ .local-note{text-align:left}
+}
+@media(max-height:480px){
+ #memories header{padding-block:0}
+ .journal{height:calc(94dvh - 83px);min-height:176px}
+ #paper{padding-block:3px}
+ #paper #subject{margin:0}
+ #paper footer{margin-top:2px}
+ .note-meta{min-height:26px}
+ .album-page{padding:8px}
+ .album-page svg{max-height:40dvh}
+}
+.note-confirm{color-scheme:light;width:min(315px,88vw);background:#fff7e5;color:#3c342d;border:1px solid #c5ad82;border-radius:12px;padding:20px;font-size:15px}
+.note-confirm p{margin:0 0 18px}
+.note-confirm::backdrop{background:#10231e88}
+#memories .note-confirm button:last-child{background:#854b39;color:white}
+#paper input:focus-visible,#paper textarea:focus-visible{box-shadow:inset 3px 0 #bda979;padding-left:8px}
+
+#paper #signature{text-align:right;margin:8px 0 0;color:#365147}
+#paper #signature::placeholder{font-size:15px}
+@media(max-height:480px){#paper #signature{margin:0;line-height:25px}#paper footer{margin-top:0}}

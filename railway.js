@@ -21,6 +21,27 @@
   const cabinSlots = Object.entries(CabinScene.options);
   const cabinSelection = savedCabinSelection();
   let cabinRevision = 0;
+  const keepsake = byId('keepsake');
+  keepsake.addEventListener('click', () => {
+    showPanel(cabinToggle,cabinPanel,false);
+    Keepsakes.open(cabinSelection.item);
+  });
+  // Project the generated item vertices through the level cabin camera once per layout.
+  function locateItem(scene, data, choice) {
+    keepsake.hidden = !['letter','postcard'].includes(choice);
+    if (keepsake.hidden) return;
+    const focal=.5/Math.tan(scene.fov*Math.PI/360);
+    let left=1, right=0, top=1, bottom=0;
+    for(let i=0;i<data.length;i+=10){
+      const k=focal/(scene.eye[2]-data[i+2]);
+      const x=.5+k*data[i]/scene.aspect, y=.5+k*(scene.eye[1]-data[i+1]);
+      left=Math.min(left,x);right=Math.max(right,x);
+      top=Math.min(top,y);bottom=Math.max(bottom,y);
+    }
+    Object.assign(keepsake.style,{left:50*(left+right)+'%',top:50*(top+bottom)+'%',
+      width:100*(right-left)+'%',height:100*(bottom-top)+'%'});
+    keepsake.setAttribute('aria-label',choice==='letter'?'打开书信':'打开时光相册');
+  }
   const returnLive = byId('return-live');
   const scrub = byId('scrub');
   const freeze = byId('freeze');
@@ -60,6 +81,7 @@
     return Object.fromEntries(cabinSlots.map(([slot,{choices}]) => {
       const ids = Object.keys(choices);
       const value = slot==='drink' && saved?.drink==='strawberry' ? 'strawberry-cake' : saved?.[slot];
+      if (slot==='item' && value==='photo') return [slot,'postcard'];
       return [slot,ids.includes(value) ? value : ids[0]];
     }));
   }
@@ -1014,6 +1036,7 @@
         const choice = cabinSelection[slot], previous = cabin.props[slot];
         if (previous?.choice===choice) continue;
         const scene = CabinScene.prop(cabin.slots[slot],slot,choice);
+        if(slot==='item') locateItem(cabin,scene.objects,choice);
         cabin.props[slot] = {
           choice, steamOrigin:scene.steamOrigin, objects:scene.objects.length ? buffer(scene.objects) : null,
           shadows:scene.shadows.length ? buffer(scene.shadows) : null, glass:scene.glass.length ? buffer(scene.glass) : null

@@ -15,13 +15,14 @@
 | `mint-sea.js` | `MintSea`；薄荷海静态网格、鱼群、鳐鱼和场景影响范围 |
 | `dream-valley.js` | `DreamValley`；眠云谷灯、云层和星空云纹数据、局部光照影响与分段俯视取景 |
 | `cabin.js` | `CabinScene`；窗台、可替换的三处立体前景及热茶蒸汽 |
+| `keepsakes.js` | 书信编辑、TXT 导出、明信片相册与弹窗 |
 | `railway.js` | UI 行为、时间、镜头、光照、WebGL 着色器、缓冲与动画帧 |
 | `manifest.webmanifest` | PWA 身份、名称、启动路径、显示方式、图标 |
 | `sw.js` | 内容版本化的离线缓存模板与主动应用更新 |
 | `build.mjs` | Node.js 构建；白名单复制源文件并替换 SW 版本 |
 | `.github/workflows/pages.yml` | `main` 推送后构建和部署 GitHub Pages |
 
-脚本顺序：`launch.js → app-install.js → world.js → seasons.js → mint-sea.js → dream-valley.js → cabin.js → railway.js`。所有 `defer` 脚本在 DOM 解析后执行。世界数据必须早于季节、两处景观和车窗前景，这些模块必须早于主渲染器。
+脚本顺序：`launch.js → app-install.js → world.js → seasons.js → mint-sea.js → dream-valley.js → cabin.js → keepsakes.js → railway.js`。所有 `defer` 脚本在 DOM 解析后执行。世界数据必须早于季节、两处景观和车窗前景，这些模块必须早于主渲染器。
 
 没有模块打包器；`RailwayWorld`、`MintSea`、`CabinScene` 是脚本之间共享的顶层词法绑定，不应假设它们等同于 `window` 属性。
 
@@ -91,3 +92,7 @@ PWA 构建对运行时白名单文件及 `sw.js` 模板计算内容散列。SW �
 这应以保持已发布效果为前提，分小步处理：先减少按 `stops[3]` 这类位置索引引用，再收拢专用渲染入口，最后补可重复的回归检查。当前不存在 `SceneRegistry`、通用景观插件 API、统一场景编辑器或持续运行的自动化测试套件。
 
 更换模型只影响开发协作，不要求更换引擎、网址或工程。后续需要较大技术改造时，先界定具体收益和影响范围。
+
+## 窗台互动
+
+railway.js 的 locateItem 以车窗相机投影书信和笔或明信片的顶点，在模型上覆盖透明按钮。keepsakes.js 使用 localStorage 的 midnight-railway.diary. 前缀逐封保存，旧标题沿用作称呼，旧相框偏好 photo 读作 postcard，文字只填入文本节点或输入框。后续照片在 photos 列表里按顺序提供 src、date、caption，并把相对路径同步加入 build.mjs 与 sw.js。公开照片不包含本机书信。八音盒沿用 musicbox 偏好键。

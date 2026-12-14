@@ -3,8 +3,8 @@ const CabinScene = (() => {
   const TAU = Math.PI * 2;
   const color = (hex, strength = 1) => [16, 8, 0].map(shift => ((hex >> shift) & 255) / 255 * strength);
   const options = {
-    flower: {label:'花', choices:{bellflower:'风铃花',tulip:'郁金香',daisy:'雏菊'}},
-    item: {label:'摆件', choices:{book:'书本',postcard:'明信片',musicbox:'音乐盒',empty:'留空'}},
+    flower: {label:'花', choices:{bellflower:'风铃花',tulip:'郁金香',daisy:'雏菊',sunflower:'向日葵',lavender:'薰衣草',cosmos:'波斯菊'}},
+    item: {label:'摆件', choices:{book:'书本',letter:'书信和笔',postcard:'明信片',musicbox:'八音盒',empty:'留空'}},
     drink: {label:'饮品和点心', choices:{tea:'热茶',lemon:'柠檬茶',watermelon:'西瓜汁','strawberry-cake':'草莓蛋糕'}}
   };
 
@@ -297,6 +297,80 @@ const CabinScene = (() => {
       daisy(mesh,tip,[x*.86,.64,.85],s,phase);
     }
   }
+  // Vary the petal outline, cup depth and centre rather than just tinting a daisy.
+  function meadow(mesh, kind) {
+    const sun = kind==='sunflower', lavender=kind==='lavender';
+    flowerPot(mesh,lavender?0x9ea9b3:sun?0xad7252:0xc69888,0xe4ceab);
+    const heads = lavender ? Array.from({length:9},(_,i)=>[
+      (i-4)*.099,1.19+.34*Math.sin(i*2.6)**2+.15*(1-Math.abs(i-4)/4),.16*Math.cos(i*2.2),.05
+    ]) : sun ? [[-.19,1.36,0,.31],[.23,1.07,.08,.244],[-.27,.84,.12,.18]]
+      : [[-.31,1.16,0,.19],[-.03,1.48,-.07,.21],[.29,1.25,.05,.187],[.06,.93,.16,.2],[-.31,.79,.12,.135],[.39,.87,-.08,.13]];
+    heads.forEach(([x,y,z,r],i)=>{
+      const start=[x*.24,.34,z*.2], tip=[x,y,z], bend=[x*.64,y*.68,z*.75];
+      mesh.branch(start,bend,sun?.018:.01,.008,color(0x637c4b));
+      mesh.branch(bend,tip,.009,.005,color(0x819352));
+      for(const k of [-1,1]){
+        const base=k===1?bend:W.mul(W.add(start,bend),.5);
+        foliage(mesh,base,W.add(base,[k*(sun?.23:.15),lavender?.28:.125,.09]),lavender?.018:sun?.082:.038,lavender?0x739483:0x708949,false);
+      }
+      if(lavender){
+        for(let b=0;b<17;b++){
+          const a=i+b*2.4, t=b/17, p=W.add(tip,W.mul(W.sub(bend,tip),.58*t));
+          const w=.015+.018*Math.sin(t*Math.PI);
+          mesh.branch(p,W.add(p,[w*Math.cos(a),.048,w*Math.sin(a)]),w*.64,w*.39,color([0xc2afe4,0x9078b5,0xaa94d9][b%3]));
+        }
+        return;
+      }
+      const axis=W.unit([x*.95,.4+.23*(i%2),1]), right=W.unit(W.cross(axis,[0,1,0])),up=W.cross(axis,right);
+      const count=sun?25:8;
+      for(let n=0;n<count;n++){
+        const angle=i+n*TAU/count, ray=W.add(W.mul(right,Math.cos(angle)),W.mul(up,Math.sin(angle)));
+        const side=W.cross(axis,ray);
+        botanicalSurface(mesh,(t,u)=>{
+          const k=Math.cos(TAU*u), width=Math.sin(Math.PI*t)**(sun?.73:.42);
+          const reach=sun?.29+t*(.71+.065*(n%2)):.12+t*(.9-.09*k*k-.035*Math.cos(k*9));
+          return W.add(tip,W.add(W.mul(ray,r*reach),W.add(W.mul(side,r*k*width*(sun?.115:.35)),
+            W.mul(axis,r*(.048*width*Math.sin(TAU*u)+t*t*(sun?-.14:.26)+.04*Math.sin(n))))));
+        },t=>color(sun?(n%2?0xffc143:0xffdf73):[0xf3afba,0xdd758d,0xffdfd3][i%3],.77+.26*t),7,7);
+      }
+      const disk=sun?.43:.19;
+      botanicalSurface(mesh,(t,u)=>W.add(tip,W.add(W.mul(axis,r*.17*Math.cos(t*Math.PI)),
+        W.mul(W.add(W.mul(right,Math.cos(TAU*u)),W.mul(up,Math.sin(TAU*u))),disk*r*Math.sin(t*Math.PI)))),
+        (t,u)=>color(sun?0x784321:0xf7be48,1+.16*Math.cos(15*TAU*u)*Math.sin(t*34)),9,28);
+    });
+  }
+
+  function letter(mesh,x,z,width) {
+    const paper=new W.Mesh(), envelope=new W.Mesh(), pen=new W.Mesh();
+    const scale=width/1.76, ink=color(0x314541), gold=color(0xe6b465);
+    paper.box(0,.008,0,1.06,.018,1.16,color(0xffedc8));
+    for(let i=0;i<7;i++){
+      const length=[.26,.8,.75,.82,.57,.69,.32][i];
+      paper.box(-.41+length/2,.027,-.42+i*.115,length,.002,.014,color(0x9a896f));
+    }
+    appendRotated(mesh,paper,x+.18*scale,z-.11*scale,-.14,scale);
+
+    envelope.box(0,.031,0,.97,.032,.66,color(0xe1b782));
+    const l=[-.485,.065,-.33],r=[.485,.065,-.33],tip=[0,.078,.095];
+    envelope.triangle(l,tip,r,color(0xffdfac));
+    envelope.triangle(l,[-.485,.065,.33],tip,color(0xecca99));
+    envelope.triangle(tip,[.485,.065,.33],r,color(0xecca99));
+    envelope.triangle([-.485,.066,.33],[.485,.066,.33],tip,color(0xf4d5a0));
+    lathe(envelope,0,.075,.066,[[.09,0],[.106,.018],[.089,.039],[.068,.029],[0,.029]],color(0xb34332),20);
+    disc(envelope,0,.106,.066,.042,color(0xd36d47),16);
+    appendRotated(mesh,envelope,x-.36*scale,z+.12*scale,.15,scale);
+
+    // Lacquered pen with a tapered grip, gold bands and a split nib.
+    const shaft=(a,b,r0,r1,tint)=>pen.branch([a,.111,0],[b,.111,0],r0,r1,tint);
+    shaft(-.38,.48,.046,.055,ink);
+    shaft(.48,.535,.055,.008,gold);
+    shaft(-.51,-.38,.029,.046,ink);
+    for(const a of [-.39,.16,.21,.45])shaft(a,a+.023,.057,.057,gold);
+    pen.box(.32,.165,0,.26,.012,.023,gold);
+    for(const k of [-1,1])pen.triangle([-.68,.109,k*.004],[-.49,.131,0],[-.53,.106,k*.048],gold);
+    appendRotated(mesh,pen,x+.38*scale,z-.02*scale,-.89,scale);
+  }
+
   function book(mesh, x, z, width) {
     const local = new W.Mesh();
     const depth = width * .60;
@@ -567,13 +641,14 @@ const CabinScene = (() => {
     if (slot==='flower') {
       const pot = new W.Mesh();
       const plant = {bellflower:bellflowers,tulip:tulips,daisy:daisies}[choice];
-      plant(pot);
+      if (plant) plant(pot); else meadow(pot,choice);
       for (let i=1;i<pot.data.length;i+=10) pot.data[i] += .0025/scale;
       appendRotated(objects,pot,x,z,0,scale);
       shadow(shadows,x+.05,z+.06,.30*scale,.27*scale);
     } else if (slot==='item' && choice!=='empty') {
       if (choice==='book') book(objects,x,z,scale);
       else if (choice==='musicbox') musicBox(objects,x,z,scale);
+      else if (choice==='letter') letter(objects,x,z,scale);
       else postcard(objects,x,z,scale);
       if (choice==='musicbox') shadow(shadows,x+.04,z+.04,scale*.37,scale*.24,-.23);
       else shadow(shadows,x+.035,z+.035,scale*.60,scale*.40,-.14);
