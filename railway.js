@@ -22,9 +22,17 @@
   const cabinSelection = savedCabinSelection();
   let cabinRevision = 0;
   const keepsake = byId('keepsake');
+  let pendingMail=false;
+  const visibleItem=()=>pendingMail?'postcard':cabinSelection.item;
+  window.addEventListener('rail-mail',e=>{
+    if(pendingMail===e.detail)return;
+    pendingMail=e.detail;
+    keepsake.classList.toggle('awaiting',pendingMail);
+    cabinRevision++;
+  });
   keepsake.addEventListener('click', () => {
     showPanel(cabinToggle,cabinPanel,false);
-    Keepsakes.open(cabinSelection.item);
+    Keepsakes.open(visibleItem());
   });
   // Project the generated item vertices through the level cabin camera once per layout.
   function locateItem(scene, data, choice) {
@@ -40,7 +48,7 @@
     }
     Object.assign(keepsake.style,{left:50*(left+right)+'%',top:50*(top+bottom)+'%',
       width:100*(right-left)+'%',height:100*(bottom-top)+'%'});
-    keepsake.setAttribute('aria-label',choice==='letter'?'打开书信':'打开时光相册');
+    keepsake.setAttribute('aria-label',choice==='letter'?'打开书信':'打开午夜邮局');
   }
   const returnLive = byId('return-live');
   const scrub = byId('scrub');
@@ -1033,7 +1041,7 @@
       }
       if (cabin.revision===cabinRevision) return;
       for (const [slot] of cabinSlots) {
-        const choice = cabinSelection[slot], previous = cabin.props[slot];
+        const choice = slot==="item"?visibleItem():cabinSelection[slot], previous = cabin.props[slot];
         if (previous?.choice===choice) continue;
         const scene = CabinScene.prop(cabin.slots[slot],slot,choice);
         if(slot==='item') locateItem(cabin,scene.objects,choice);

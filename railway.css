@@ -183,12 +183,6 @@ h1{font:600 clamp(19px,2.4vw,31px)/1.14 "Songti SC","SimSun",serif;letter-spacin
 #erase{color:#904d3b}
 #done{margin-left:auto}
 .local-note{padding:8px 16px;font-size:12px;border-top:1px solid #bbaa895e;text-align:center;color:#695a45}
-.album-page{padding:clamp(16px,5vw,40px);background:#233e39;touch-action:pan-y pinch-zoom}
-.album-page figure{max-width:fit-content;margin:auto;padding:14px;background:#fff8e9;box-shadow:0 7px 24px #07171266;text-align:center}
-.album-page svg{width:min(54vw,340px);margin:auto;background:linear-gradient(#acc3c5,#f4e6c5)}
-.album-page p{margin:14px auto 2px;letter-spacing:.1em;color:#6c604d}
-#print{max-width:100%;max-height:58dvh;object-fit:contain}
-.album-page footer{color:#fbebc7;margin-top:12px}
 @media(max-width:620px){
  .journal{display:block;height:min(67dvh,610px)}
  .journal aside,#paper{height:100%}
@@ -205,8 +199,6 @@ h1{font:600 clamp(19px,2.4vw,31px)/1.14 "Songti SC","SimSun",serif;letter-spacin
  #paper #subject{margin:0}
  #paper footer{margin-top:2px}
  .note-meta{min-height:26px}
- .album-page{padding:8px}
- .album-page svg{max-height:40dvh}
 }
 .note-confirm{color-scheme:light;width:min(315px,88vw);background:#fff7e5;color:#3c342d;border:1px solid #c5ad82;border-radius:12px;padding:20px;font-size:15px}
 .note-confirm p{margin:0 0 18px}

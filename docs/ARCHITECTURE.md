@@ -22,7 +22,7 @@
 | `build.mjs` | Node.js 构建；白名单复制源文件并替换 SW 版本 |
 | `.github/workflows/pages.yml` | `main` 推送后构建和部署 GitHub Pages |
 
-脚本顺序：`launch.js → app-install.js → world.js → seasons.js → mint-sea.js → dream-valley.js → cabin.js → keepsakes.js → railway.js`。所有 `defer` 脚本在 DOM 解析后执行。世界数据必须早于季节、两处景观和车窗前景，这些模块必须早于主渲染器。
+脚本顺序：`launch.js → app-install.js → world.js → seasons.js → mint-sea.js → dream-valley.js → cabin.js → vendor/supabase.js → post-config.js → post-cloud.js → post.js → keepsakes.js → railway.js`。所有 `defer` 脚本在 DOM 解析后执行。世界数据必须早于季节、两处景观和车窗前景，这些模块必须早于主渲染器。
 
 没有模块打包器；`RailwayWorld`、`MintSea`、`CabinScene` 是脚本之间共享的顶层词法绑定，不应假设它们等同于 `window` 属性。
 
@@ -95,4 +95,6 @@ PWA 构建对运行时白名单文件及 `sw.js` 模板计算内容散列。SW �
 
 ## 窗台互动
 
-railway.js 的 locateItem 以车窗相机投影书信和笔或明信片的顶点，在模型上覆盖透明按钮。keepsakes.js 使用 localStorage 的 midnight-railway.diary. 前缀逐封保存，旧标题沿用作称呼，旧相框偏好 photo 读作 postcard，文字只填入文本节点或输入框。后续照片在 photos 列表里按顺序提供 src、date、caption，并把相对路径同步加入 build.mjs 与 sw.js。公开照片不包含本机书信。八音盒沿用 musicbox 偏好键。
+railway.js 的 locateItem 以车窗相机投影书信和笔或明信片的顶点，在模型上覆盖透明按钮。keepsakes.js 使用 localStorage 的 midnight-railway.diary. 前缀逐封保存，旧标题沿用作称呼，旧相框偏好 photo 读作 postcard，文字只填入文本节点或输入框。post.js 和 post.css 实现午夜邮局，rail-post.svg 为欢迎卡插图。试寄卡片和回复保存在 IndexedDB midnight.post.preview 中，不同步。八音盒沿用 musicbox 偏好键。
+
+云端模式见 [午夜邮局](POST.md)。当前已配置云端。仅空配置时本机试寄。

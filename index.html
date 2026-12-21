@@ -21,8 +21,13 @@
   <script defer src="mint-sea.js" data-launch-progress="65"></script>
   <script defer src="dream-valley.js"></script>
   <script defer src="cabin.js" data-launch-progress="70"></script>
+  <script defer src="vendor/supabase.js"></script>
+  <script defer src="post-config.js"></script>
+  <script defer src="post-cloud.js"></script>
+  <script defer src="post.js"></script>
   <script defer src="keepsakes.js"></script>
   <script defer src="railway.js" data-launch-progress="86"></script>
+  <link rel=stylesheet href=post.css>
 </head>
 <body>
   <section id="welcome" class="welcome" aria-labelledby="welcome-title">
@@ -161,7 +166,7 @@
         <button id="cabin-close" type="button" aria-label="收起窗台布置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
       </div>
       <div id="cabin-options"></div>
-      <p class="prop-hint">轻点书信和笔写信，轻点明信片看照片。</p>
+      <p class="prop-hint">轻点书信和笔写信，轻点明信片打开午夜邮局。</p>
     </aside>
     <button id="keepsake" type="button" hidden aria-haspopup="dialog"></button>
     <dialog id="memories" aria-labelledby="memory-title"></dialog>

@@ -3,8 +3,6 @@ const Keepsakes = (() => {
   const get = id => modal.querySelector('#'+id);
   // Keep existing local entries readable. The old title doubles as the salutation.
   const prefix = 'midnight-railway.diary.';
-  // Curated public album. Add each source to build.mjs and sw.js as well.
-  const photos = [];
   const title = e => e.title.trim() || e.body.trim().split('\n')[0].slice(0,24) || '无题';
   const pad = n => String(n).padStart(2,'0');
   function dateNow() {
@@ -36,7 +34,7 @@ const Keepsakes = (() => {
     else ask('还有修改没有保存。要放弃这些修改吗？','放弃修改',()=>modal.close());
   }
   modal.oncancel=e=>{e.preventDefault();close()};
-  modal.onclose=()=>{modal.replaceChildren();active=null;dirty=false;modal.onkeydown=null};
+  modal.onclose=()=>{modal.classList.remove('postal');modal.onclick=null;modal.replaceChildren();active=null;dirty=false;modal.onkeydown=null};
   function allNotes(){
     const entries=[];
     for(let i=0;i<localStorage.length;i++){
@@ -155,48 +153,20 @@ const Keepsakes = (() => {
     get('backup').onclick=()=>{refresh();if(entries.length)backup(entries)};
     refresh();show(entries[0],!entries.length);
   }
-  function album(){
-    shell('时光相册',`<section class="album-page">
-      <figure><img id="print" alt="" hidden>
-        <div id="empty-print">
-          <svg viewBox="0 0 240 138" aria-hidden="true">
-            <circle cx="171" cy="41" r="17" fill="#eed39c" stroke="none"/>
-            <path d="M0 101L55 57L96 90L138 68L209 109H0" fill="#92aaa3" stroke="none"/>
-            <path d="M0 116L83 83L120 99L190 78L240 102V138H0" fill="#557976" stroke="none"/>
-            <path d="M0 114Q86 102 240 119V138H0" fill="#365857" stroke="none"/>
-          </svg>
-          <p>相册里还没有照片</p>
-        </div>
-        <figcaption></figcaption>
-      </figure>
-      <footer hidden><button id="prev">‹ 上一张</button><span id="count"></span><button id="next">下一张 ›</button></footer>
-    </section>`);
-    if(!photos.length)return;
-    const img=get('print'), caption=modal.querySelector('figcaption');
-    get('empty-print').hidden=true;img.hidden=false;
-    modal.querySelector('footer').hidden=photos.length<2;
-    let index=0;
-    function move(delta){
-      index=(index+delta+photos.length)%photos.length;
-      const photo=photos[index];
-      img.alt=photo.caption||'旅行照片';
-      img.onerror=()=>{caption.textContent='照片暂时无法加载'};
-      img.src=photo.src;
-      caption.textContent=[photo.date,photo.caption].filter(Boolean).join(' · ');
-      get('count').textContent=(index+1)+' / '+photos.length;
-    }
-    get('prev').onclick=()=>move(-1);get('next').onclick=()=>move(1);
-    modal.onkeydown=e=>{if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1)};
-    let start;
-    img.ontouchstart=e=>{start=e.touches[0].clientX};
-    img.ontouchend=e=>{const dx=e.changedTouches[0].clientX-start;if(Math.abs(dx)>48)move(dx<0?1:-1)};
-    move(0);
-  }
   return {open(kind){
     if(modal.open)return;
-    if(kind==='postcard')album();
+    if(kind==='postcard')PostOffice.open({modal,get,shell,ask,close,dirty:v=>dirty=v});
     else if(kind==='letter')letters();
     else return;
     modal.showModal();
   }};
 })();
+if(location.hostname==='127.0.0.1' && location.search==='?post-preview'){
+  const cover=document.getElementById('welcome');
+  const observer=new MutationObserver(()=>{
+    if(!cover.hidden)return;
+    observer.disconnect();
+    Keepsakes.open('postcard');
+  });
+  observer.observe(cover,{attributes:true,attributeFilter:['hidden']});
+}
