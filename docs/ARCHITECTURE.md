@@ -98,3 +98,6 @@ PWA 构建对运行时白名单文件及 `sw.js` 模板计算内容散列。SW �
 railway.js 的 locateItem 以车窗相机投影书信和笔或明信片的顶点，在模型上覆盖透明按钮。keepsakes.js 使用 localStorage 的 midnight-railway.diary. 前缀逐封保存，旧标题沿用作称呼，旧相框偏好 photo 读作 postcard，文字只填入文本节点或输入框。post.js 和 post.css 实现午夜邮局，rail-post.svg 为欢迎卡插图。试寄卡片和回复保存在 IndexedDB midnight.post.preview 中，不同步。八音盒沿用 musicbox 偏好键。
 
 云端模式见 [午夜邮局](POST.md)。当前已配置云端。仅空配置时本机试寄。
+
+## 晨间来信
+db/letters.sql 依赖已配对的 rail_passengers。公开的 rail_morning_mail 是调用者权限的入口，委托非公开架构下的 dispatch 校验 auth.uid、日期和座位。以数据库 statement_timestamp() 和 Asia/Shanghai 判定可见时间，使用 sender 与 send_day 唯一约束。opened 只控制收件人提醒，项目管理员仍有数据库管理权限。post-cloud.js 根据服务端时间安排午夜与清晨检查，重回前台或联网后补查。keepsakes.js 的信箱、拆信和原有本机编辑器共用弹窗，railway.js 和 cabin.js 临时展示 envelope。仅在线阅读已寄出的信件，离线可写本机草稿。

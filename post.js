@@ -68,6 +68,7 @@ const PostOffice = (() => {
       };
     }
     async function load(id=0,latest=false){
+      if(get('post-refresh'))get('post-refresh').hidden=true;
       modal.onkeydown=null;
       release();
       stage.textContent='正在整理明信片…';
@@ -131,7 +132,6 @@ const PostOffice = (() => {
         ${!card?'<p>这位乘客还没有寄过明信片。</p>':`
           <article class="paper ${back?'reverse':''}" id="paper">
           ${back?`
-            <div class="pmark">MIDNIGHT RAILWAY　·　POST CARD</div>
             <div class="seal">午夜铁路<br><small id="postdate"></small><br><span id="sign"></span></div>
             <div class="hand" id="message"></div>
             <div class="address">寄给<br><strong id="recipient"></strong><br><span id="origin"></span></div>
@@ -144,17 +144,21 @@ const PostOffice = (() => {
           ${card?`<button id="flip">${back?'看正面':'翻到背面'}</button>`:''}
           <button class="mail" id="write">寄明信片</button>
         </div>
-        ${card?.id&&back?`<div class="pbar notesbar"><button id="older">‹</button><span>${note<0?'原文':'便签 '+(note+1)} · 共 ${card.notes.length} 张</span><button id="newer">›</button><button id="add">＋ 贴便签</button></div>`:''}
-        <small class="simulation">本机试寄 · 点车票切换乘客，仅此浏览器可见</small>`;
+        ${card?.id&&back?`<div class="pbar notesbar"><button id="older">‹</button><span>${note<0?'原文':'便签 '+(note+1)} · 共 ${card.notes.length} 张</span><button id="newer">›</button><button id="add">＋ 贴便签</button></div>`:''}`;
       if(cloud){
         const postTicket=get('postTicket');
         postTicket.title='退出当前账号';postTicket.textContent='№ 00'+(me+1)+'　'+names[me]+' · 退出';
         postTicket.onclick=()=>ask('退出后会清除这台设备上的邮局缓存。','退出',logout);
-        const hint=stage.querySelector('.simulation');
-        hint.textContent=offline?'离线副本 · 仅供阅读':unread.length?'有未读来信':'已连接午夜邮局';
-        const refresh=document.createElement('button');
-        refresh.textContent='刷新';refresh.onclick=()=>{filter='';load(-1)};
-        hint.after(refresh);get('write').disabled=offline;
+        let refresh=get('post-refresh');
+        if(!refresh){
+          refresh=document.createElement('button');
+          refresh.id='post-refresh';
+          get('memory-close').before(refresh);
+        }
+        refresh.hidden=false;
+        refresh.textContent=offline?'重新连接':'刷新';
+        refresh.onclick=()=>{filter='';load(-1)};
+        get('write').disabled=offline;
         if(get('add'))get('add').disabled=offline;
         if(card&&back)mark(card,n?.id||card.id);
         if(card&&unread.some(u=>u.card_id===card.id)){
@@ -203,6 +207,7 @@ const PostOffice = (() => {
       paper.onclick=()=>{if(!swiped&&!window.getSelection().toString())turn()};
     }
     function edit(card){
+      if(get('post-refresh'))get('post-refresh').hidden=true;
       modal.onkeydown=null;
       stage.innerHTML=`<form class="paper draft">
         <div class="pmark">${card?'手写便签 · '+names[me]:'寄给 '+names[1-me]+'　 /　 '+names[me]+' 寄'}</div>

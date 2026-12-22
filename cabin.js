@@ -340,7 +340,7 @@ const CabinScene = (() => {
     });
   }
 
-  function letter(mesh,x,z,width) {
+  function letter(mesh,x,z,width,sealed=false) {
     const paper=new W.Mesh(), envelope=new W.Mesh(), pen=new W.Mesh();
     const scale=width/1.76, ink=color(0x314541), gold=color(0xe6b465);
     paper.box(0,.008,0,1.06,.018,1.16,color(0xffedc8));
@@ -348,7 +348,7 @@ const CabinScene = (() => {
       const length=[.26,.8,.75,.82,.57,.69,.32][i];
       paper.box(-.41+length/2,.027,-.42+i*.115,length,.002,.014,color(0x9a896f));
     }
-    appendRotated(mesh,paper,x+.18*scale,z-.11*scale,-.14,scale);
+    if(!sealed)appendRotated(mesh,paper,x+.18*scale,z-.11*scale,-.14,scale);
 
     envelope.box(0,.031,0,.97,.032,.66,color(0xe1b782));
     const l=[-.485,.065,-.33],r=[.485,.065,-.33],tip=[0,.078,.095];
@@ -358,6 +358,10 @@ const CabinScene = (() => {
     envelope.triangle([-.485,.066,.33],[.485,.066,.33],tip,color(0xf4d5a0));
     lathe(envelope,0,.075,.066,[[.09,0],[.106,.018],[.089,.039],[.068,.029],[0,.029]],color(0xb34332),20);
     disc(envelope,0,.106,.066,.042,color(0xd36d47),16);
+    if(sealed){
+      appendRotated(mesh,envelope,x,z,-.11,scale*1.54);
+      return;
+    }
     appendRotated(mesh,envelope,x-.36*scale,z+.12*scale,.15,scale);
 
     // Lacquered pen with a tapered grip, gold bands and a split nib.
@@ -648,7 +652,7 @@ const CabinScene = (() => {
     } else if (slot==='item' && choice!=='empty') {
       if (choice==='book') book(objects,x,z,scale);
       else if (choice==='musicbox') musicBox(objects,x,z,scale);
-      else if (choice==='letter') letter(objects,x,z,scale);
+      else if (choice==='letter'||choice==='envelope') letter(objects,x,z,scale,choice==='envelope');
       else postcard(objects,x,z,scale);
       if (choice==='musicbox') shadow(shadows,x+.04,z+.04,scale*.37,scale*.24,-.23);
       else shadow(shadows,x+.035,z+.035,scale*.60,scale*.40,-.14);

@@ -111,9 +111,6 @@ h1{font:600 clamp(19px,2.4vw,31px)/1.14 "Songti SC","SimSun",serif;letter-spacin
 .camera-panel label{min-height:44px;display:flex;align-items:center;gap:9px;padding:0 8px;border-radius:6px;font-size:13px;cursor:pointer}
 .camera-panel label:hover,.camera-panel label:has(input:checked){background:#eed9a51c}
 .camera-panel input{accent-color:var(--gold);width:15px;height:15px;margin:0}
-.camera-panel p{margin:8px 8px 1px;color:var(--muted);font-size:12px;line-height:1.5}
-.touch-hint{display:none}
-@media(pointer:coarse){.mouse-hint{display:none}.touch-hint{display:inline}}
 .experience-heading{display:flex;align-items:center;justify-content:space-between;font-size:13px}
 .experience-panel input{width:100%;height:32px;margin:5px 0 2px;accent-color:#ddbb7b;cursor:pointer}
 .return-live{width:100%;min-height:44px;margin-top:5px;border-radius:6px;color:var(--gold);font-size:13px;text-align:left;padding:0 8px}
@@ -150,7 +147,6 @@ h1{font:600 clamp(19px,2.4vw,31px)/1.14 "Songti SC","SimSun",serif;letter-spacin
 .warm .carriage div{box-shadow:0 0 0 10px #3c2119,0 0 0 100vmax #321c18,inset 0 0 0 3px #d9995d,inset 0 8px 38px #28153977,inset 0 -26px 48px #ffab562b}
 .warm:not(.is-cabin) .ticket{top:max(100px,calc(env(safe-area-inset-top) + 84px));bottom:auto}
 
-.prop-hint{font-size:12px;color:var(--muted);line-height:1.7;margin:6px 0 0}
 #keepsake{position:absolute;transform:translate(-50%,-50%);min-width:44px;min-height:44px;padding:0;border-radius:12px;background:transparent}
 #journey:not(.is-cabin) #keepsake{display:none}
 #keepsake:hover,#keepsake:focus-visible{background:radial-gradient(ellipse,#f8d99326,transparent 75%)}
@@ -182,7 +178,6 @@ h1{font:600 clamp(19px,2.4vw,31px)/1.14 "Songti SC","SimSun",serif;letter-spacin
 #paper footer{margin-top:10px}
 #erase{color:#904d3b}
 #done{margin-left:auto}
-.local-note{padding:8px 16px;font-size:12px;border-top:1px solid #bbaa895e;text-align:center;color:#695a45}
 @media(max-width:620px){
  .journal{display:block;height:min(67dvh,610px)}
  .journal aside,#paper{height:100%}
@@ -190,7 +185,6 @@ h1{font:600 clamp(19px,2.4vw,31px)/1.14 "Songti SC","SimSun",serif;letter-spacin
  #memories #directory{display:block;padding:0 4px}
  .note-meta{gap:4px}
  #paper{padding:6px 14px 12px}
- .local-note{text-align:left}
 }
 @media(max-height:480px){
  #memories header{padding-block:0}
@@ -209,3 +203,59 @@ h1{font:600 clamp(19px,2.4vw,31px)/1.14 "Songti SC","SimSun",serif;letter-spacin
 #paper #signature{text-align:right;margin:8px 0 0;color:#365147}
 #paper #signature::placeholder{font-size:15px}
 @media(max-height:480px){#paper #signature{margin:0;line-height:25px}#paper footer{margin-top:0}}
+
+/* Morning letters */
+.letter-desk{padding:clamp(16px,4vw,34px);background:linear-gradient(120deg,#fff9eb,#f3e5c8);color:#41362a}
+.letter-desk h3{font:600 23px/1.5 "Songti SC",SimSun,serif;letter-spacing:.06em;margin:8px 0}
+.letter-desk small,.local-access{font-size:12px;color:#806343}
+.mail-heading,.dawn-tabs,.local-access{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.mail-heading button{color:#725641}
+.dawn-tabs{justify-content:flex-start;border-bottom:1px solid #bbaa8970;padding:6px 0;flex-wrap:wrap}
+.journal{height:clamp(200px,94dvh - 158px,520px)}
+.journal aside{min-width:0}
+#memories .dawn-tabs button[aria-current=true]{background:#ead9b8;color:#6f391e}
+#memories .dawn-primary,#memories #dispatch{background:#8d392d;color:#fff8db;box-shadow:inset 0 0 0 1px #7e302a}
+#memories .dawn-primary:hover,#memories #dispatch:hover{background:#a34d36}
+#mail-list,.unfold{min-height:min(32dvh,300px);max-height:44dvh;overflow:auto;scrollbar-width:thin}
+.empty-mail,.sealed-desk{text-align:center;padding-block:clamp(22px,6vh,62px);font:18px/1.6 KaiTi,STKaiti,serif}
+.empty-mail p{margin:20px auto 0}
+.wax-envelope,.mail-icon{display:grid;place-items:center;position:relative;isolation:isolate;background:linear-gradient(145deg,#ead0a7 49%,#c6a376 50%,#f3dfbb 51%);box-shadow:0 8px 15px #7d4b222e,0 0 0 1px #c8a876;aspect-ratio:1.7}
+.wax-envelope{width:clamp(115px,26vw,186px);margin:10px auto 28px;transform:rotate(-5deg)}
+.wax-envelope:before,.mail-icon:before{content:"";position:absolute;inset:0;clip-path:polygon(0 0,100% 0,50% 65%);background:linear-gradient(#fff2d5,#e8c48a);z-index:-1}
+.wax-envelope b,.unopened .mail-icon:after{display:grid;place-items:center;color:#ffd499;background:radial-gradient(#ac4933,#8e2e25 60%,#b1553d);box-shadow:0 2px 3px #5c281958;border:3px double #c26e51;border-radius:50%;width:23%;aspect-ratio:1;translate:0 14%;font:16px KaiTi,serif}
+.unopened .mail-icon:after{content:"";border-width:1px}
+.mail-icon{width:48px;transform:rotate(-5deg)}
+#memories .mail-row{display:grid;width:100%;grid-template-columns:auto minmax(0,1fr) auto;gap:20px;padding:18px 12px;align-items:center;text-align:left;border-bottom:1px dashed #bbaa8988;border-radius:0}
+.mail-row strong{font:20px/1.6 KaiTi,STKaiti,serif;display:block;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.mail-row em{font-style:normal;color:#91603d}
+.unopened em{color:#912f22}
+.letter-desk footer{margin-top:16px;padding-top:12px;border-top:1px solid #bbaa8980}
+#memories .compose-row{justify-content:flex-end}
+.letter-desk footer button{flex-shrink:0}
+.unfold{font:20px/1.8 KaiTi,STKaiti,serif;white-space:pre-wrap;overflow-wrap:anywhere;padding:8px 4%;margin-block:14px;transform-origin:top}
+.unfold div{background:repeating-linear-gradient(transparent 0 calc(1.8em - 1px),#ba9d6d55 calc(1.8em - 1px) 1.8em)}
+.unfold p{text-align:right}
+.morning-auth{display:grid;max-width:390px;margin:14px auto;gap:10px}
+.morning-auth input{display:block;width:100%;border:1px solid #bda482;border-radius:4px;font:16px sans-serif;padding:10px;margin-top:5px;background:#fffcf5;color:#362a22}
+#login-error{color:#8b3324;margin:0}
+.local-access{margin-top:24px;border-top:1px solid #bbaa8980;padding-top:14px}
+#memories .local-access{font-size:14px}
+@media(max-width:620px){
+ #memories .dawn-tabs button,#memories #paper footer button{padding-inline:7px}
+ #memories .mail-row{padding-inline:4px;gap:12px}
+ .mail-row strong{font-size:18px}
+ .mail-row small{font-size:11px}
+ .mail-icon{width:34px}
+ .dawn-tabs{gap:2px}
+ .letter-desk h3{font-size:20px}
+ .unfold{font-size:18px;max-height:50dvh}
+ #paper footer{gap:3px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .unfold{animation:paper-open .55s ease-out}
+ .sealed-desk .wax-envelope{animation:paper-seal .65s ease-out}
+ .sealed-desk b{animation:seal-wax .8s ease-out}
+ @keyframes paper-open{from{transform:perspective(750px) rotateX(-74deg);opacity:0}}
+ @keyframes paper-seal{from{transform:translateY(28px) rotate(3deg);opacity:.25}}
+ @keyframes seal-wax{0%,50%{scale:1.6;opacity:0}85%{scale:.94}}
+}

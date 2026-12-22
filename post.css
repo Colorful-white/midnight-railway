@@ -1,6 +1,6 @@
 #memories.postal{width:min(710px,95vw);color:#ffefd2;background:linear-gradient(138deg,#24463f,#122f30);border:1px solid #ad966c}
 #memories.postal header{background:transparent;padding:10px 5%;border-color:#bc996c80}
-.postal #memory-title:after{content:"MIDNIGHT POST";font:11px Georgia;letter-spacing:.2em;margin-left:16px;color:#d2b989}
+#post-refresh{margin-left:auto}
 #post{padding:0 5% 12px;text-align:center}
 .pbar{display:flex;align-items:center;justify-content:space-between;gap:4px;margin:10px 0}
 #post button,#post select{font:inherit;min-height:38px;padding:4px 12px;border:1px solid #c6b38c66;border-radius:24px;cursor:pointer}
@@ -18,7 +18,6 @@ article.paper{cursor:pointer}
 .caption small,.slip small{letter-spacing:.05em;color:#79563b}
 .pmark{font:13px Georgia,serif;letter-spacing:.15em;color:#90553b;padding-bottom:14px}
 .reverse{display:grid;grid-template-columns:65% 35%;min-height:clamp(260px,44dvh,350px);padding:5%}
-.reverse .pmark{grid-column:1/-1}
 .seal{position:absolute;right:6%;top:8%;transform:rotate(10deg);border:4px double;border-radius:50%;color:#ac533b;font:14px/1.35 KaiTi,serif;text-align:center;padding:12px 0;width:92px;height:92px}
 .seal small{display:block;border-block:1px solid;margin:3px 0;font:12px/1.4 Georgia}
 .hand{white-space:pre-wrap;overflow-wrap:anywhere;background:repeating-linear-gradient(transparent 0 calc(1.6em - 1px),#9d805432 calc(1.6em - 1px) 1.6em)}
@@ -29,7 +28,6 @@ article.paper{cursor:pointer}
 #reply{overflow:auto}
 .notesbar,.controls-post{justify-content:center;gap:10px}
 #post :is(#prev,#next,#older,#newer){font:25px/1 Georgia;min-width:38px;padding:0}
-.simulation{color:#b7c8bb;letter-spacing:.06em}
 .draft{margin:16px auto 0;display:grid;gap:10px;padding:5%}
 .draft .pmark{font-size:18px;padding:0}
 .pick{position:relative;display:flex;align-items:center;justify-content:center;gap:10px;min-height:80px;border:1px dashed #ae956a;cursor:pointer}
@@ -41,7 +39,6 @@ article.paper{cursor:pointer}
 .draft textarea{height:19dvh;resize:vertical;padding:0 8px;font-size:19px}
 #error{color:#9b3c28}
 @media(max-width:560px){
-.postal #memory-title:after{font-size:9px;letter-spacing:.1em;margin-left:8px}
 #post{font-size:13px;padding-inline:4%}
 #post button,#post select{padding:4px 9px}
 .controls-post,.notesbar{gap:5px;flex-wrap:wrap}
@@ -57,12 +54,11 @@ article.paper{cursor:pointer}
 .slip{animation:mailrise .24s ease-out}
 @keyframes mailrise{from{opacity:0;translate:0 30px}}
 }
-.reverse{grid-template:"head head" auto "body addr" 1fr / minmax(0,65%) minmax(0,35%)}
-.reverse .pmark{grid-area:head}
+.reverse{grid-template:"body addr" 1fr / minmax(0,65%) minmax(0,35%)}
 .reverse #message{grid-area:body}
 .reverse .address{grid-area:addr}
 @media(max-width:560px){
-.reverse{grid-template:"head" auto "body" 1fr "addr" auto / 100%}
+.reverse{grid-template:"body" 1fr "addr" auto / 100%}
 .reverse #message{margin:0 0 14px}
 .reverse .address{border-left:none;border-top:1px solid #bda882;padding:8px 95px 0 0;min-height:90px}
 .reverse .seal{top:auto;bottom:7%}
@@ -73,6 +69,5 @@ article.paper{cursor:pointer}
 #paper .seal small{margin:2px 0}
 @media(max-width:560px){#paper .seal{font-size:10px}}
 #journey.is-cabin #keepsake.awaiting{background:radial-gradient(ellipse at 72% 34%,#ffde8770,transparent 70%);box-shadow:0 -5px 22px #ffcd7166}
-#post .simulation+button{margin-left:10px;border:none;color:#ffdfaa}
 #post .draft label:not(.pick){display:grid;gap:5px}
 #post .draft p{margin:0;font:18px KaiTi,serif}

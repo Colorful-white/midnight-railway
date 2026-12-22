@@ -22,13 +22,22 @@
   const cabinSelection = savedCabinSelection();
   let cabinRevision = 0;
   const keepsake = byId('keepsake');
-  let pendingMail=false;
-  const visibleItem=()=>pendingMail?'postcard':cabinSelection.item;
+  let pendingMail=false,pendingLetter=false,preferSelection=false;
+  const visibleItem=()=>preferSelection?cabinSelection.item:pendingLetter?'envelope':pendingMail?'postcard':cabinSelection.item;
+  function refreshSignal(){
+    preferSelection=false;
+    keepsake.classList.toggle('awaiting',pendingLetter||pendingMail);
+    cabinRevision++;
+  }
+  window.addEventListener('rail-letter',e=>{
+    if(pendingLetter===e.detail)return;
+    pendingLetter=e.detail;
+    refreshSignal();
+  });
   window.addEventListener('rail-mail',e=>{
     if(pendingMail===e.detail)return;
     pendingMail=e.detail;
-    keepsake.classList.toggle('awaiting',pendingMail);
-    cabinRevision++;
+    refreshSignal();
   });
   keepsake.addEventListener('click', () => {
     showPanel(cabinToggle,cabinPanel,false);
@@ -36,7 +45,7 @@
   });
   // Project the generated item vertices through the level cabin camera once per layout.
   function locateItem(scene, data, choice) {
-    keepsake.hidden = !['letter','postcard'].includes(choice);
+    keepsake.hidden = !['letter','envelope','postcard'].includes(choice);
     if (keepsake.hidden) return;
     const focal=.5/Math.tan(scene.fov*Math.PI/360);
     let left=1, right=0, top=1, bottom=0;
@@ -48,7 +57,7 @@
     }
     Object.assign(keepsake.style,{left:50*(left+right)+'%',top:50*(top+bottom)+'%',
       width:100*(right-left)+'%',height:100*(bottom-top)+'%'});
-    keepsake.setAttribute('aria-label',choice==='letter'?'打开书信':'打开午夜邮局');
+    keepsake.setAttribute('aria-label',choice==='envelope'?'拆开晨间来信':choice==='letter'?'打开书信':'打开午夜邮局');
   }
   const returnLive = byId('return-live');
   const scrub = byId('scrub');
@@ -111,6 +120,10 @@
       option.append(input,text);
       choicesList.append(option);
       input.addEventListener('change', () => {
+        if(slot==='item'){
+          preferSelection=true;
+          keepsake.classList.remove('awaiting');
+        }
         cabinSelection[slot] = value;
         cabinRevision++;
         try {
@@ -246,7 +259,6 @@
   }
   function syncCameraChoice() {
     for (const option of cameraOptions) option.checked = option.value === overheadMode;
-    byId('free-hint').hidden = overheadMode !== 'free';
   }
   for (const option of cameraOptions) {
     option.addEventListener('change', () => selectCamera(option.value));

@@ -9,18 +9,41 @@ const RailCloud = (() => {
   const unwrap=({data,error})=>{if(error)throw error;return data};
   const session=async()=>unwrap(await api.auth.getSession()).session?.user.id;
   const notify=flag=>window.dispatchEvent(new CustomEvent('rail-mail',{detail:flag}));
-  let revision=0;
+  let revision=0,alarm,morningRevision=0;
+  const flagLetter=waiting=>window.dispatchEvent(new CustomEvent('rail-letter',{detail:waiting}));
+  async function morning(op,payload={}){
+    return unwrap(await api.rpc('rail_morning_mail',{op,payload}));
+  }
+  let lastBoundary;
+  async function checkMorning(){
+    const seq=++morningRevision;
+    try{
+      const state=await morning('status');
+      if(seq!==morningRevision)return;
+      flagLetter(state.waiting);
+      const now=Date.parse(state.server);
+      const six=Date.parse(state.arrival)-86400000;
+      const boundary=six>now?six:six+18*3600000;
+      if(lastBoundary&&now>=lastBoundary)window.dispatchEvent(new Event('rail-morning-change'));
+      lastBoundary=boundary;
+      clearTimeout(alarm);
+      alarm=setTimeout(()=>{
+        if(!document.hidden)check();
+      },Math.max(1000,boundary-now+500));
+    }catch{/* Retry on the next visit, foreground or online event. */}
+  }
   async function check(){
     const seq=++revision;
     try{
-      if(!await session())return notify(false);
+      if(!await session()){flagLetter(false);return notify(false)}
+      checkMorning();
       const rows=unwrap(await api.from('rail_unread').select('event_id').limit(1));
       if(seq===revision)notify(!!rows.length);
     }catch{/* Keep the previous signal during outages. */}
   }
   api.auth.onAuthStateChange(event=>{
     if(event==='SIGNED_OUT'){
-      revision++;notify(false);
+      revision++;morningRevision++;lastBoundary=null;clearTimeout(alarm);flagLetter(false);notify(false);
       window.dispatchEvent(new Event('rail-signout'));
     }
   });
@@ -94,5 +117,5 @@ const RailCloud = (() => {
     await cache.put(key,new Response(blob)).catch(()=>{});
     return blob;
   }
-  return {snapshot,session,check,login,logout,inbox,read,send,picture};
+  return {morning,checkMorning,snapshot,session,check,login,logout,inbox,read,send,picture};
 })();

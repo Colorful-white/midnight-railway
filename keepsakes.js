@@ -35,13 +35,13 @@ const Keepsakes = (() => {
   }
   modal.oncancel=e=>{e.preventDefault();close()};
   modal.onclose=()=>{modal.classList.remove('postal');modal.onclick=null;modal.replaceChildren();active=null;dirty=false;modal.onkeydown=null};
-  function allNotes(){
+  function allNotes(owner){
     const entries=[];
     for(let i=0;i<localStorage.length;i++){
       const key=localStorage.key(i);
       if(!key?.startsWith(prefix))continue;
       const note=JSON.parse(localStorage.getItem(key));
-      if(note && key===prefix+note.id && typeof note.body==='string' && typeof note.title==='string')entries.push(note);
+      if(note && (!note.owner||note.owner===owner) && key===prefix+note.id && typeof note.body==='string' && typeof note.title==='string')entries.push(note);
     }
     return entries.sort((a,b)=>b.created-a.created);
   }
@@ -52,28 +52,29 @@ const Keepsakes = (() => {
     link.href=url;link.download='旅途书信-'+dateNow().slice(0,10)+'.txt';link.click();
     setTimeout(()=>URL.revokeObjectURL(url),30000);
   }
-  function letters(){
+  function letters(owner=null,seat=null,resume=null){
+    active=null;dirty=false;
     shell('旅途书信',`
+      <div class="dawn-tabs"><button id="to-mail">‹ 书信邮局</button><strong>本机草稿</strong></div>
       <div class="journal">
         <aside><button id="new-note">＋ 写信</button>
           <nav id="notes" aria-label="书信目录"></nav>
-          <button id="backup">导出全部 TXT</button>
+          <button id="backup">导出草稿 TXT</button>
         </aside>
         <section id="paper">
           <div class="note-meta"><button id="directory">‹ 目录</button><time></time><span id="saved" role="status"></span></div>
           <input id="subject" aria-label="称呼" placeholder="称呼（可选）" maxlength="100">
           <textarea id="story" aria-label="书信正文" placeholder="写下想说的话……"></textarea>
           <input id="signature" aria-label="落款" placeholder="落款（可选）" maxlength="80">
-          <footer><button id="erase">删除</button><button id="done">保存并阅读</button></footer>
+          <footer><button id="erase">删除</button><button id="done">保存并阅读</button><button id="dispatch">封缄寄出</button></footer>
         </section>
-      </div>
-      <div class="local-note">信件只保存在此浏览器，不会寄出或同步。清除网站数据前请导出。</div>`);
+      </div>`);
     const signature=get('signature'),subject=get('subject'),story=get('story'),saved=get('saved'),notes=get('notes');
     const journal=modal.querySelector('.journal');
     let entries=[], editing=false;
     function refresh(){
       notes.replaceChildren();
-      try{ entries=allNotes() }
+      try{ entries=allNotes(owner) }
       catch{notes.textContent='无法读取本机书信，请检查浏览器存储设置。';get('backup').disabled=true;return}
       get('backup').disabled=!entries.length;
       if(!entries.length)notes.textContent='还没有书信';
@@ -93,20 +94,21 @@ const Keepsakes = (() => {
       dirty=false;
       journal.classList.remove('directory');
       modal.querySelector('time').textContent=active.date;
-      signature.value=active.signature||'';
+      signature.value=active.signature||(!item&&seat?passengers[seat-1]:'');
       signature.hidden=!edit&&!signature.value;
-      subject.value=active.title;story.value=active.body;story.scrollTop=0;
+      subject.value=active.title||(!item&&seat?passengers[2-seat]+'：':'');story.value=active.body;story.scrollTop=0;
       story.placeholder=edit?'写下想说的话……':'';
       signature.readOnly=subject.readOnly=story.readOnly=!edit;
       subject.hidden=!edit&&!active.title;
       get('done').textContent=edit?'保存并阅读':'编辑';
       get('erase').hidden=!item;
-      saved.textContent=edit?'自动保存':'';
+      saved.textContent='';
       refresh();
     }
     function save(){
       if(!editing)return true;
-      const note={...active,title:subject.value,body:story.value,signature:signature.value};
+      if(!active.version&&!story.value.trim()&&seat&&subject.value===passengers[2-seat]+'：'&&signature.value===passengers[seat-1]){saved.textContent='请先写下正文';return false}
+      const note={...active,owner,title:subject.value,body:story.value,signature:signature.value};
       dirty=true;
       if(!note.title.trim()&&!note.body.trim()&&!note.signature.trim()){
         dirty=Boolean(active.title||active.body||active.signature);
@@ -126,7 +128,7 @@ const Keepsakes = (() => {
         return false;
       }
       dirty=false;active=note;
-      saved.textContent='已存本机';
+      saved.textContent='';
       get('erase').hidden=false;
       return true;
     }
@@ -151,12 +153,176 @@ const Keepsakes = (() => {
       dirty=false;refresh();show(entries[0],!entries.length);
     });
     get('backup').onclick=()=>{refresh();if(entries.length)backup(entries)};
-    refresh();show(entries[0],!entries.length);
+    get('to-mail').onclick=()=>{if(!dirty)mailbox()};
+    get('dispatch').onclick=async()=>{
+      if(!story.value.trim()){saved.textContent='请先写下正文';story.focus();return}
+      if(story.value.length>50000){saved.textContent='正文请控制在五万字以内';return}
+      if(!save())return;
+      const original=active;
+      const send=get('dispatch');
+      send.disabled=true;saved.textContent='核对车票…';
+      try{
+        const current=RailCloud&&await RailCloud.session();
+        if(!send.isConnected||active!==original)return;
+        if(!current){
+          if(send.isConnected)ask('请先登录。草稿已保留在本机。','去登录',()=>mailbox('draft',original.id));
+          return;
+        }
+        if(owner&&current!==owner){saved.textContent='账号已切换，请重新打开信箱';return}
+        const state=await RailCloud.morning('status');
+        if(seat&&state.seat!==seat){saved.textContent='车票已变，请重新打开信箱';return}
+        if(!send.isConnected||original!==active)return;
+        if(state.used){saved.textContent='今天已寄过一封';return}
+        saved.textContent='';
+        const recipient=passengers[2-state.seat];
+        ask('以'+passengers[state.seat-1]+'的身份寄给'+recipient+'？北京时间 '+beijing(state.arrival)+' 送达。寄出后不能撤回或修改。','确认寄出',async()=>{
+          if(original!==active||!send.isConnected)return;
+          const {title,body,signature=''}=original;
+          saved.textContent='正在封缄…';
+          journal.inert=true;get('to-mail').disabled=true;
+          try{
+            const result=await RailCloud.morning('send',{seat:state.seat,day:state.day,title,body,signature});
+            if(!send.isConnected)return;
+            let kept=true;
+            try{
+              const key=prefix+original.id;
+              if(JSON.parse(localStorage.getItem(key))?.version===original.version){
+                localStorage.removeItem(key);kept=false;
+              }
+            }catch{/* Keep any unsynced local copy. */}
+            active=null;
+            shell('晨间来信','<section class="letter-desk sealed-desk"><div class="wax-envelope" aria-hidden="true"><b>邮</b></div><h3>信已交给午夜列车</h3><p id="arrival"></p><button class="dawn-primary" id="track">查看在途信件</button></section>');
+            get('arrival').textContent='北京时间 '+beijing(result.arrival)+'，它会抵达'+recipient+'的窗前。'+(kept?' 本机保留了草稿副本。':'');
+            get('track').onclick=()=>mailbox('transit');
+          }catch(err){
+            if(!send.isConnected)return;
+            journal.inert=false;get('to-mail').disabled=false;
+            saved.textContent=err.code==='23505'?'今天已寄过一封':err.message==='reconfirm_delivery'?'日期或账号已变，请重新确认':'未确认寄出，请先查看在途信件';
+          }
+        });
+      }catch{if(send.isConnected)saved.textContent='未能连接邮局，草稿已保留'}
+      finally{send.disabled=false;if(saved.textContent==='核对车票…')saved.textContent=''}
+    };
+    refresh();
+    const draft=resume&&entries.find(item=>item.id===resume);
+    if(draft){show(draft,true);story.focus()}
+    else show(entries[0],!entries.length);
   }
+  const passengers=['果儿','泉儿'];
+  const beijing=stamp=>new Date(Date.parse(stamp)+8*3600000).toISOString().slice(0,16).replace('T',' ');
+  function mailShell(html){
+    active=null;dirty=false;
+    shell('晨间来信','<section class="letter-desk" id="desk">'+html+'</section>');
+    return get('desk');
+  }
+  function localButtons(owner,seat){
+    get('drafts').onclick=()=>{letters(owner,seat);get('directory').click()};
+    get('compose').onclick=()=>{letters(owner,seat);get('new-note').click();if(seat)get('story').focus()};
+  }
+  const draftLinks='<button id="drafts">本机草稿</button><button class="dawn-primary" id="compose">＋ 写信</button>';
+  function signIn(folder,resume){
+    const desk=mailShell(`<form class="morning-auth">
+      <h3>用午夜邮局的车票登录</h3>
+      <label>乘客邮箱<input type="email" id="morning-email" required autocomplete="username"></label>
+      <label>乘车密码<input type="password" id="morning-pass" required autocomplete="current-password"></label>
+      <p id="login-error" role="alert"></p>
+      <button id="enter" class="dawn-primary">检票登车</button>
+      </form><div class="local-access">${draftLinks}</div>`);
+    localButtons();
+    desk.querySelector('form').onsubmit=async e=>{
+      e.preventDefault();
+      const btn=get('enter');btn.disabled=true;
+      try{
+        await RailCloud.login(get('morning-email').value.trim(),get('morning-pass').value);
+        if(!desk.isConnected)return;
+        RailCloud.check();
+        mailbox(folder,resume);
+      }catch{
+        if(desk.isConnected){get('login-error').textContent='检票失败，请核对账号和网络';btn.disabled=false}
+      }
+    };
+  }
+  async function mailbox(folder='inbox',resume=null){
+    let id;
+    const desk=mailShell('<p>正在整理信件…</p>');
+    try{
+      if(!RailCloud)throw Error('offline');
+      id=await RailCloud.session();
+      if(!desk.isConnected)return;
+      if(!id)return signIn(folder,resume);
+      const state=await RailCloud.morning('list');
+      if(!desk.isConnected)return;
+      RailCloud.checkMorning();
+      if(folder==='draft')return letters(id,state.seat,resume);
+      const me=passengers[state.seat-1],peer=passengers[2-state.seat];
+      desk.innerHTML=`<div class="mail-heading"><div><h3>№ 00${state.seat}　${me}的信箱</h3></div><button id="mail-out">退出登录</button></div>
+        <nav class="dawn-tabs" aria-label="书信分类"><button id="inbox">收件箱</button><button id="transit">在途</button>
+        <button id="sent">已寄出</button><button id="drafts">本机草稿</button></nav>
+        <div id="mail-list"></div><footer class="compose-row">
+        <button class="dawn-primary" id="compose">＋ 写信</button></footer>`;
+      localButtons(id,state.seat);
+      get('mail-out').onclick=()=>ask('退出午夜邮局？本机草稿会保留，明信片缓存会清除。','退出',async()=>{
+        try{await RailCloud.logout();if(desk.isConnected)signIn('inbox')}
+        catch{if(desk.isConnected)get('mail-out').textContent='退出失败，请重试'}
+      });
+      const list=get('mail-list');
+      for(const tab of ['inbox','transit','sent']){
+        get(tab).onclick=()=>mailbox(tab);
+        get(tab).setAttribute('aria-current',String(folder===tab));
+      }
+      const visible=state.items.filter(x=>x.folder===folder);
+      if(!visible.length){
+        list.innerHTML='<div class="empty-mail"><div class="wax-envelope" aria-hidden="true"><b>邮</b></div><p></p></div>';
+        list.querySelector('p').textContent={inbox:'还没有来信。',transit:'没有在途的信。',sent:'还没有送达的信。'}[folder];
+      }
+      for(const item of visible){
+        const row=document.createElement('button');
+        row.className='mail-row';
+        row.innerHTML='<span class="mail-icon" aria-hidden="true"></span><span><strong></strong><small></small></span><em></em>';
+        row.querySelector('strong').textContent=item.title.trim()||(folder==='inbox'?peer+'的来信':'致'+peer);
+        row.querySelector('small').textContent=(folder==='inbox'?'来自 '+peer:'寄给 '+peer)+'　·　'+beijing(item.arrival)+(folder==='transit'?' 将送达':' 送达');
+        row.querySelector('em').textContent=item.new?'拆信':'展开';
+        row.classList.toggle('unopened',item.new);
+        row.onclick=async()=>{
+          row.disabled=true;
+          try{
+            const letter=await RailCloud.morning('open',{id:item.id});
+            RailCloud.checkMorning();
+            if(!desk.isConnected)return;
+            const page=mailShell(`<div class="mail-heading"><button id="back-list">‹ 返回信箱</button>
+              <small>${beijing(item.sent)} 寄出</small></div>
+              <article class="unfold"><h3></h3><div></div><p></p></article>
+              <footer><small>${folder==='inbox'?'来自 '+peer:'寄给 '+peer}　·　${beijing(item.arrival)} ${folder==='transit'?'将送达':'送达'}</small>
+              ${folder==='inbox'?'<button class="dawn-primary" id="answer">回信</button>':''}</footer>`);
+            page.querySelector('h3').textContent=letter.title;
+            page.querySelector('article div').textContent=letter.body;
+            page.querySelector('article p').textContent=letter.signature;
+            get('back-list').onclick=()=>mailbox(folder);
+            if(get('answer'))get('answer').onclick=()=>{letters(id,state.seat);get('new-note').click();get('story').focus()};
+          }catch{row.disabled=false;row.querySelector('em').textContent='重试'}
+        };
+        list.append(row);
+      }
+    }catch(err){
+      if(!desk.isConnected)return;
+      if(err.code==='PGRST202'){
+        letters(id);
+        get('dispatch').hidden=true;
+        return;
+      }
+      desk.innerHTML='<p>暂时无法连接信箱，仍可在本机写信。</p><button id="reconnect">重新连接</button><div class="local-access">'+draftLinks+'</div>';
+      localButtons(id);get('reconnect').onclick=()=>mailbox(folder);
+    }
+  }
+  window.addEventListener('rail-morning-change',()=>{
+    if(get('mail-list')&&!modal.querySelector('.note-confirm'))mailbox(modal.querySelector('.dawn-tabs [aria-current=true]').id);
+  });
+  window.addEventListener('rail-signout',()=>{if(get('desk')||get('dispatch'))close()});
+
   return {open(kind){
     if(modal.open)return;
     if(kind==='postcard')PostOffice.open({modal,get,shell,ask,close,dirty:v=>dirty=v});
-    else if(kind==='letter')letters();
+    else if(kind==='letter'||kind==='envelope')mailbox();
     else return;
     modal.showModal();
   }};
