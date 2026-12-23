@@ -259,3 +259,37 @@ h1{font:600 clamp(19px,2.4vw,31px)/1.14 "Songti SC","SimSun",serif;letter-spacin
  @keyframes paper-seal{from{transform:translateY(28px) rotate(3deg);opacity:.25}}
  @keyframes seal-wax{0%,50%{scale:1.6;opacity:0}85%{scale:.94}}
 }
+
+/* 双人车票 */
+#memories:has(#pass-sheet){--paper:#f4dfb2;--pine:#204c45;--edge:#a7814d;width:min(730px,94vw);border:0;border-radius:8px;background:var(--paper);color:var(--pine);box-shadow:0 20px 70px #041916a3}
+#memories:has(#pass-sheet) header{background:var(--pine);padding:8px 14px 8px 28px;border-bottom:4px double #c5a066}
+#memories:has(#pass-sheet) #memory-title{font-size:18px;letter-spacing:.38em}
+#pass-sheet{display:grid;grid-template-columns:62% 38%;background:repeating-linear-gradient(28deg,#86501e08 0 1px,transparent 1px 4px),linear-gradient(115deg,#fff0ce,#efd39f);text-align:center;font:17px/1.5 Georgia,"Songti SC",SimSun,serif}
+.pass-main{display:flex;flex-direction:column;min-width:0;margin:14px;border:1px solid var(--edge);box-shadow:0 0 0 3px #f6e1b9,0 0 0 4px #ae8a59;overflow:hidden}
+.pass-route{display:flex;align-items:center;gap:12px;margin:30px 8% 0;font-weight:bold;font-size:clamp(20px,3vw,26px);letter-spacing:.1em}
+.pass-route div{flex:1;position:relative;border-bottom:1px solid var(--pine);line-height:0}
+.pass-route div:before,.pass-route div:after{content:"";position:absolute;bottom:-4px;left:0;border-radius:50%;background:var(--pine);width:8px;height:8px}
+.pass-route div:after{left:auto;right:0}
+.pass-route svg{width:min(68%,100px);margin:auto;stroke:none;fill:currentColor}
+.pass-days{margin:18px 0 9px;display:flex;align-items:baseline;justify-content:center;gap:10px}
+.pass-days strong{font:normal clamp(48px,7vw,70px)/1.06 Georgia;color:#953f2a;font-variant-numeric:lining-nums}
+.pass-date{display:flex;align-items:center;justify-content:center;gap:10px;font-size:16px;color:#6d5435;margin-bottom:10px}
+.pass-scenery{margin-top:auto;line-height:0}
+.pass-scenery svg{width:100%;height:auto;stroke:none}
+.pass-stub{border-left:2px dashed #ac8858;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:22px 8%}
+.pass-mark{border:3px double currentColor;color:#9c402a;padding:3px 7px 3px 12px;transform:rotate(-6deg);letter-spacing:.24em;font:bold 17px/1.4 KaiTi,STKaiti,serif}
+.pass-stub table{width:100%;border-collapse:collapse;table-layout:fixed}
+.pass-stub th{font-weight:normal;font-size:16px}
+.pass-stub th,.pass-stub td{padding:6px 0;border-bottom:1px solid #b2916085}
+.pass-stub td{font-size:22px;font-variant-numeric:lining-nums}
+.pass-stub thead{color:#795631}
+.pass-code{width:88%;height:30px;background:repeating-linear-gradient(90deg,#21483e 0 1px,transparent 1px 3px,#21483e 3px 6px,transparent 6px 7px,#21483e 7px 9px,transparent 9px 12px,#21483e 12px 13px,transparent 13px 14px,#21483e 14px 18px,transparent 18px 21px)}
+#memories #pass-action{background:var(--pine);color:#fbe6bc;font-size:15px}
+@media(max-width:650px){
+ #pass-sheet{grid-template-columns:100%}
+ .pass-stub{border:0;border-top:2px dashed #ac8858;gap:12px;padding:18px 8%}
+ .pass-route{margin-top:21px}
+ .pass-code{height:21px}
+ .pass-days{margin-top:12px}
+ .pass-stub td,.pass-stub th{padding:4px 0}
+}

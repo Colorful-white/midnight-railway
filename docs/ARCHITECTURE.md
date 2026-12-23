@@ -1,5 +1,7 @@
 # 当前代码结构与后续维护方向
 
+双人车票由 cabin.js 的 travelPass 绘制，railway.js 将 pass 交给 keepsakes.js 的 openPass。相识日固定为 2026-10-08，按北京时间计算，首日计为第 1 天。post-cloud.js 的 passStats 按登录身份查询两次 rail_cards 的 HEAD 精确计数，复用 morning('list') 统计书信并按座位排序，不标记已读。票面在北京时间零点、送达时间和页面恢复可见时刷新。
+
 本页描述实际实现。末尾的框架整理是规划，不是现存 API。
 
 ## 运行时结构

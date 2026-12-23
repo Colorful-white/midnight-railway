@@ -4,7 +4,7 @@ const CabinScene = (() => {
   const color = (hex, strength = 1) => [16, 8, 0].map(shift => ((hex >> shift) & 255) / 255 * strength);
   const options = {
     flower: {label:'花', choices:{bellflower:'风铃花',tulip:'郁金香',daisy:'雏菊',sunflower:'向日葵',lavender:'薰衣草',cosmos:'波斯菊'}},
-    item: {label:'摆件', choices:{book:'书本',letter:'书信和笔',postcard:'明信片',musicbox:'八音盒',empty:'留空'}},
+    item: {label:'摆件', choices:{book:'书本',letter:'书信和笔',postcard:'明信片',pass:'车票',musicbox:'八音盒',empty:'留空'}},
     drink: {label:'饮品和点心', choices:{tea:'热茶',lemon:'柠檬茶',watermelon:'西瓜汁','strawberry-cake':'草莓蛋糕'}}
   };
 
@@ -412,6 +412,25 @@ const CabinScene = (() => {
     disc(card,.417,.069,-.207,.085,color(0xf2c17c),24);
     appendRotated(mesh,card,x,z,-.06,width/1.65);
   }
+  function travelPass(mesh,x,z,width){
+    const card=new W.Mesh(),cream=color(0xffe1a4),green=color(0x21554b),red=color(0xa34532);
+    const print=(a,b,w,d,ink)=>card.box(a,.046,b,w,.004,d,ink);
+    card.box(0,.004,0,1.59,.041,.82,cream);
+    print(-.16,-.263,1.24,.23,green);
+    print(.65,0,.24,.76,green);
+    for(const z of [-.39,.38])print(-.16,z,1.24,.014,green);
+    for(let i=0;i<8;i++)print(.49,-.35+i*.10,.016,.054,green);
+    for(const a of [-.51,.19]){
+      disc(card,a,.054,.074,.076,green,16);
+      disc(card,a,.056,.074,.041,cream,16);
+      print(a,.26,.29,.028,green);
+    }
+    print(-.16,.074,.58,.017,green);
+    for(let i=0;i<6;i++)card.box(-.52+i*.145,.053,-.26,.09,.004,.088,cream);
+    disc(card,.63,.056,.18,.112,red,22);
+    disc(card,.63,.060,.18,.075,cream,20);
+    appendRotated(mesh,card,x,z,-.17,width/1.65);
+  }
   function musicBox(mesh,x,z,width) {
     const local = new W.Mesh(), lid = new W.Mesh();
     const wood = color(0x805638), edge = color(0xa47753), dark = color(0x543b2e), brass = color(0xc59e61);
@@ -651,6 +670,7 @@ const CabinScene = (() => {
       shadow(shadows,x+.05,z+.06,.30*scale,.27*scale);
     } else if (slot==='item' && choice!=='empty') {
       if (choice==='book') book(objects,x,z,scale);
+      else if (choice==='pass') travelPass(objects,x,z,scale);
       else if (choice==='musicbox') musicBox(objects,x,z,scale);
       else if (choice==='letter'||choice==='envelope') letter(objects,x,z,scale,choice==='envelope');
       else postcard(objects,x,z,scale);

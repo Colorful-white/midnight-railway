@@ -45,7 +45,7 @@
   });
   // Project the generated item vertices through the level cabin camera once per layout.
   function locateItem(scene, data, choice) {
-    keepsake.hidden = !['letter','envelope','postcard'].includes(choice);
+    keepsake.hidden = !['letter','envelope','postcard','pass'].includes(choice);
     if (keepsake.hidden) return;
     const focal=.5/Math.tan(scene.fov*Math.PI/360);
     let left=1, right=0, top=1, bottom=0;
@@ -57,7 +57,7 @@
     }
     Object.assign(keepsake.style,{left:50*(left+right)+'%',top:50*(top+bottom)+'%',
       width:100*(right-left)+'%',height:100*(bottom-top)+'%'});
-    keepsake.setAttribute('aria-label',choice==='envelope'?'拆开晨间来信':choice==='letter'?'打开书信':'打开午夜邮局');
+    keepsake.setAttribute('aria-label',({pass:'查看双人车票',envelope:'拆开晨间来信',letter:'打开书信',postcard:'打开午夜邮局'})[choice]);
   }
   const returnLive = byId('return-live');
   const scrub = byId('scrub');
@@ -119,6 +119,13 @@
       text.textContent = name;
       option.append(input,text);
       choicesList.append(option);
+      // Allow selecting the saved prop again while a new envelope covers it.
+      if(slot==='item')input.addEventListener('click',()=>{
+        if(cabinSelection.item!==value||visibleItem()===value)return;
+        preferSelection=true;
+        keepsake.classList.remove('awaiting');
+        cabinRevision++;
+      });
       input.addEventListener('change', () => {
         if(slot==='item'){
           preferSelection=true;

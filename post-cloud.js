@@ -117,5 +117,20 @@ const RailCloud = (() => {
     await cache.put(key,new Response(blob)).catch(()=>{});
     return blob;
   }
-  return {morning,checkMorning,snapshot,session,check,login,logout,inbox,read,send,picture};
+  async function passStats(){
+    const uid=await session();
+    if(!uid)return null;
+    const countCards=async own=>{
+      const query=api.from('rail_cards').select('id',{head:true,count:'exact'});
+      const {count,error}=await (own?query.eq('sender',uid):query.neq('sender',uid));
+      if(error||count==null)throw error||Error('count unavailable');
+      return count;
+    };
+    const [state,own,peer]=await Promise.all([morning('list'),countCards(true),countCards(false)]);
+    if(uid!==await session())throw Error('session changed');
+    const received=state.items.filter(item=>item.folder==='inbox').length;
+    const counts=[[own,state.items.length-received],[peer,received]];
+    return {counts:state.seat===1?counts:counts.reverse(),server:state.server};
+  }
+  return {passStats,morning,checkMorning,snapshot,session,check,login,logout,inbox,read,send,picture};
 })();

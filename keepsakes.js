@@ -220,6 +220,85 @@ const Keepsakes = (() => {
     get('compose').onclick=()=>{letters(owner,seat);get('new-note').click();if(seat)get('story').focus()};
   }
   const draftLinks='<button id="drafts">本机草稿</button><button class="dawn-primary" id="compose">＋ 写信</button>';
+  // Count calendar dates in Beijing, independently of the sightseeing clock.
+  const firstDay='2026-10-08';
+  function openPass(){
+    shell('双人车票',`<section id="pass-sheet">
+      <div class="pass-main">
+        <div class="pass-route"><span>果儿</span><div aria-hidden="true">
+          <svg viewBox="0 0 120 34" fill="currentColor">
+            <path d="M2 8h25v16H2zm29 0h25v16H31zm29 0h16v16H60zm19 1h13v5h15v10H79zm21-5h7v12h-7zm-3-2h13v4H97zM78 6h15v4H78zm29 13 9 6h-9z"/>
+            <path stroke="var(--paper)" stroke-width="5" stroke-dasharray="5 3" d="M5 14h21m8 0h21m8 0h13m6-1h7"/>
+            <path stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-dasharray=".1 14.2" d="M8 27h103"/>
+          </svg></div><span>泉儿</span></div>
+        <div class="pass-days">同行第 <strong id="pass-days">—</strong> 天</div>
+        <div class="pass-date">相识于 <time datetime="${firstDay}">${firstDay.replaceAll("-"," · ")}</time></div>
+        <div class="pass-scenery" aria-hidden="true"><svg viewBox="0 0 600 94" preserveAspectRatio="none">
+          <circle cx="475" cy="35" r="23" fill="#d99261"/>
+          <path fill="#c4bea0" d="M0 21 36 30 74 12 162 47 192 38 265 67 312 52 339 58 407 24 468 53 555 16 600 26V94H0Z"/>
+          <path fill="#8b9f89" d="M0 54 124 26 218 67 304 76 379 51 433 62 542 31 600 48V94H0Z"/>
+          <path fill="#426963" d="M0 28Q99 52 140 74T300 90Q445 83 600 35V94H0Z"/>
+          <path stroke="#32514b" stroke-width="5" d="M133 69H478m-305 0v22m33-22v22m33-22v24m33-24v24m33-24v24m33-24v24m33-24v24m33-24v21m33-21v21"/>
+          <path fill="#854c37" d="M238 56h103v10H238zm106-3h12v5h9v8h-21z"/>
+          <path stroke="#ffdf9d" stroke-width="4" stroke-dasharray="6 4" d="M242 61h98"/>
+        </svg></div>
+      </div>
+      <div class="pass-stub">
+        <div class="pass-mark">永久有效</div>
+        <table aria-label="两位乘客寄出数量"><thead><tr><th>寄出</th><th>明信片</th><th>书信</th></tr></thead>
+          <tbody><tr><th>果儿</th><td>—</td><td>—</td></tr><tr><th>泉儿</th><td>—</td><td>—</td></tr></tbody>
+        </table>
+        <button id="pass-action" hidden></button>
+        <div class="pass-code" aria-hidden="true"></div>
+      </div>
+    </section>`);
+    const sheet=get('pass-sheet'),days=get('pass-days'),action=get('pass-action');
+    let timer,seq=0;
+    function updateDay(now){
+      const today=beijing(new Date(now).toISOString()).slice(0,10);
+      days.textContent=today>=firstDay?1+(Date.parse(today)-Date.parse(firstDay))/86400000:'—';
+    }
+    function offer(text,fn){
+      action.hidden=false;action.textContent=text;action.onclick=fn;
+    }
+    async function refresh(){
+      if(!sheet.isConnected)return;
+      const current=++seq;
+      clearTimeout(timer);
+      updateDay(Date.now());
+      timer=setTimeout(refresh,86400000-(Date.now()+8*3600000)%86400000+500);
+      action.hidden=true;
+      try{
+        const stats=await RailCloud.passStats();
+        if(!sheet.isConnected||seq!==current)return;
+        if(!stats){
+          offer('登录查看寄件',()=>signIn('pass'));
+          return;
+        }
+        const now=Date.parse(stats.server);
+        updateDay(now);
+        const values=stats.counts.flat();
+        sheet.querySelectorAll('td').forEach((cell,i)=>cell.textContent=values[i]);
+        const local=(now+8*3600000)%86400000;
+        clearTimeout(timer);
+        timer=setTimeout(refresh,(local<21600000?21600000:86400000)-local+500);
+      }catch{
+        if(!sheet.isConnected||seq!==current)return;
+        sheet.querySelectorAll('td').forEach(cell=>cell.textContent='—');
+        offer('重新加载',refresh);
+      }
+    }
+    const resume=()=>{if(!document.hidden)refresh()};
+    document.addEventListener('visibilitychange',resume);
+    window.addEventListener('online',resume);
+    modal.addEventListener('close',()=>{
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange',resume);
+      window.removeEventListener('online',resume);
+    },{once:true});
+    refresh();
+  }
+
   function signIn(folder,resume){
     const desk=mailShell(`<form class="morning-auth">
       <h3>用午夜邮局的车票登录</h3>
@@ -228,7 +307,10 @@ const Keepsakes = (() => {
       <p id="login-error" role="alert"></p>
       <button id="enter" class="dawn-primary">检票登车</button>
       </form><div class="local-access">${draftLinks}</div>`);
-    localButtons();
+    if(folder==='pass'){
+      desk.querySelector('.local-access').remove();
+      get('memory-title').textContent='双人车票';
+    }else localButtons();
     desk.querySelector('form').onsubmit=async e=>{
       e.preventDefault();
       const btn=get('enter');btn.disabled=true;
@@ -236,7 +318,7 @@ const Keepsakes = (() => {
         await RailCloud.login(get('morning-email').value.trim(),get('morning-pass').value);
         if(!desk.isConnected)return;
         RailCloud.check();
-        mailbox(folder,resume);
+        if(folder==='pass')openPass();else mailbox(folder,resume);
       }catch{
         if(desk.isConnected){get('login-error').textContent='检票失败，请核对账号和网络';btn.disabled=false}
       }
@@ -317,22 +399,23 @@ const Keepsakes = (() => {
   window.addEventListener('rail-morning-change',()=>{
     if(get('mail-list')&&!modal.querySelector('.note-confirm'))mailbox(modal.querySelector('.dawn-tabs [aria-current=true]').id);
   });
-  window.addEventListener('rail-signout',()=>{if(get('desk')||get('dispatch'))close()});
+  window.addEventListener('rail-signout',()=>{if(get('desk')||get('dispatch')||get('pass-sheet'))close()});
 
   return {open(kind){
     if(modal.open)return;
     if(kind==='postcard')PostOffice.open({modal,get,shell,ask,close,dirty:v=>dirty=v});
+    else if(kind==='pass')openPass();
     else if(kind==='letter'||kind==='envelope')mailbox();
     else return;
     modal.showModal();
   }};
 })();
-if(location.hostname==='127.0.0.1' && location.search==='?post-preview'){
+if(location.hostname==='127.0.0.1' && ['?post-preview','?pass-preview'].includes(location.search)){
   const cover=document.getElementById('welcome');
   const observer=new MutationObserver(()=>{
     if(!cover.hidden)return;
     observer.disconnect();
-    Keepsakes.open('postcard');
+    Keepsakes.open(location.search==='?pass-preview'?'pass':'postcard');
   });
   observer.observe(cover,{attributes:true,attributeFilter:['hidden']});
 }
