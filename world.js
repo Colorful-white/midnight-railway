@@ -688,7 +688,10 @@ const RailwayWorld = (() => {
     return m.data;
   }
 
-  return { Mesh, DAY, clamp, wrap, mix, smooth, add, sub, mul, dot, cross, unit, stops, chapters, featureShots,
+  // Leave the original landmark indices intact for the route and rail geometry.
+  const kitchen = { name: '午间厨房', minute: 720, duration: 18, distance: distanceAt(720) };
+  const timetable = [...stops,kitchen].sort((a,b)=>a.minute-b.minute);
+  return { kitchen, Mesh, DAY, clamp, wrap, mix, smooth, add, sub, mul, dot, cross, unit, stops: timetable, chapters, featureShots,
     total, distanceAt, position, heading, core, sea, dream, seasonalMaterial, groundHeight:terrain, nearRail, tileSize, railSections, railMesh, countryMesh, terrain: ground.data, scenery: scenery.data,
     engine: trainCar(true), coach: trainCar(false) };
 })();

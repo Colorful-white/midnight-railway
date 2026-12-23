@@ -252,8 +252,11 @@
   function selectCamera(mode) {
     if (mode === 'free' && overheadMode !== 'free') {
       const aspect = root.clientWidth / Math.max(1, root.clientHeight);
-      const previous = overheadCamera(W.distanceAt(activeMinute()), aspect, overheadMode);
-      freeFrame = { target: previous.target, offset: W.sub(previous.eye, previous.target) };
+      const d=W.distanceAt(activeMinute());
+      const previous=NoonKitchen.active(d)
+        ? {...NoonKitchen.camera(d,aspect,'aerial',overheadMode),kitchen:true}
+        : overheadCamera(d,aspect,overheadMode);
+      freeFrame = { kitchen: previous.kitchen, target: previous.target, offset: W.sub(previous.eye, previous.target) };
     }
     overheadMode = mode;
     try {
@@ -284,6 +287,10 @@
     const up = W.cross(back, right);
     const forward = W.unit([offset[0], 0, offset[2]]);
     const translated = W.add(target, W.add(W.mul(right, -deltaX * scale), W.mul(forward, deltaY * scale / W.dot(forward, up))));
+    if (freeFrame.kitchen) {
+      freeFrame.target = NoonKitchen.limit(translated);
+      return;
+    }
     const margin = 380;
     freeFrame.target = [
       W.clamp(translated[0], routeBounds.left - margin, routeBounds.right + margin),
@@ -433,6 +440,13 @@
     experienceToggle.focus();
     lastUi = '';
   });
+  if(location.hostname==='127.0.0.1'){
+    const preview=new URLSearchParams(location.search).get('kitchen');
+    if(preview!==null && Number(preview)>=0 && Number(preview)<W.kitchen.duration){
+      chooseTime(W.kitchen.minute+Number(preview));
+      setView(location.hash==='#aerial'?'aerial':'cabin');
+    }
+  }
   scrub.addEventListener('input', () => chooseTime(Number(scrub.value)));
   function setPaused(next) {
     if (experience) {
@@ -506,6 +520,13 @@
     const current = W.chapters.findLastIndex(chapter => chapter.distance <= distance);
     const index = Math.max(0, current);
     const chapter = W.chapters[index];
+    const kitchen = NoonKitchen.active(distance);
+    if (freeFrame && Boolean(freeFrame.kitchen)!==kitchen) freeFrame = null;
+    if (kitchen) {
+      const shot = NoonKitchen.camera(distance,aspect,view,overheadMode,freeFrame);
+      if (isFreeView() && !freeFrame) freeFrame={kitchen:true,target:shot.target,offset:W.sub(shot.eye,shot.target)};
+      return {...shot,chapter,kitchen,aspect};
+    }
     if (view === 'cabin') {
       const d = distance - 3.8;
       const at = W.position(d);
@@ -714,6 +735,7 @@
     varying vec2 lampRelative;
     uniform float eastLight;
     uniform vec3 light, mist, pointTint;
+    uniform float kitchenLight, noonGlow;
     uniform float night, fogStart, fogRange, rippleTime, aquarium;
     uniform vec4 seaPhase;
     uniform vec2 seaShine;
@@ -795,7 +817,7 @@
       }
       if (pointScale > 0.0) {
         float edge = 1.0 - smoothstep(.10, .49, distance(gl_PointCoord, vec2(.5)));
-        gl_FragColor = vec4(mix(pointTint, mist, night * .52), edge * emission);
+        gl_FragColor = vec4(mix(pointTint, mist, night * .52), edge * emission * (1.0-noonGlow));
         return;
       }
       if (valleyCloud > 0.0) {
@@ -838,7 +860,7 @@
           transparentColor += vec3(.10,.14,.13)*shine;
           alpha += shine*.035;
         }
-        gl_FragColor = vec4(transparentColor, alpha);
+        gl_FragColor = vec4(transparentColor, alpha*(1.0-noonGlow));
         return;
       }
       vec3 lamp = vec3(1.0, .76, .41);
@@ -903,7 +925,19 @@
         vec3 vapor=mix(vec3(.33,.405,.56),vec3(.72,.79,.91),smoothstep(.1,1.,coverage));
         color=mix(color,vapor,coverage);
       }
-      gl_FragColor = vec4(color,1.0);
+      if (kitchenLight > .5) {
+        vec2 p = location.xz;
+        if (abs(location.y)<.01) {
+          float grain = p.y*8.+sin(p.x*.17+p.y*.33)*.85+sin(p.x*.34+p.y)*.28;
+          color *= 1.+.024*sin(grain)+.014*sin(grain*3.);
+        }
+        float beam = location.x+.51*location.z-.25*location.y;
+        float pane = abs(mod(beam,12.)-6.);
+        float sunlit = smoothstep(.25,1.2,pane)*smoothstep(-.6,.2,sin(beam*.13));
+        color *= vec3(1.,.955,.92)+vec3(.106,.101,.081)*sunlit;
+        color += vec3(.034,.028,.022)+vec3(.04,.031,.016)*sunlit;
+      }
+      gl_FragColor = vec4(mix(color,vec3(1.,.914,.716),noonGlow),1.0);
     }`;
 
   function makeRenderer() {
@@ -921,7 +955,7 @@
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
     gl.useProgram(program);
-    const uniforms = Object.fromEntries(['skyFrame','moonAir','eastLight','trackLamp','projection','camera','offset','sun','heading','modelScale','light','mist','night','fogStart','fogRange','aquarium','rippleTime','seaPhase','seaShine','seaAngles','pointScale','pointTint','seasonGround','seasonGrass','seasonTrees','snowCover','valleyCloud','valleyPhase','bankSize','bankLean','bankEye','bankTint','bankTexture','valleyAir','valleyEye','floorDrift']
+    const uniforms = Object.fromEntries(['noonGlow','kitchenLight','skyFrame','moonAir','eastLight','trackLamp','projection','camera','offset','sun','heading','modelScale','light','mist','night','fogStart','fogRange','aquarium','rippleTime','seaPhase','seaShine','seaAngles','pointScale','pointTint','seasonGround','seasonGrass','seasonTrees','snowCover','valleyCloud','valleyPhase','bankSize','bankLean','bankEye','bankTint','bankTexture','valleyAir','valleyEye','floorDrift']
       .map(name => [name, gl.getUniformLocation(program,name)]));
     const attributes = ['position','normal','color','glow'].map(name => gl.getAttribLocation(program,name));
     for (const location of attributes) gl.enableVertexAttribArray(location);
@@ -1075,6 +1109,7 @@
     }
     function drawCabin(aspect, sky, seconds) {
       prepareCabin(aspect);
+      gl.uniform1f(uniforms.noonGlow,0);
       gl.clear(gl.DEPTH_BUFFER_BIT);
       // The foreground has its own depth pass: reserve precision for thin petals and leaf veins.
       gl.uniformMatrix4fv(uniforms.projection,false,projection(cabin.fov,aspect,2,20));
@@ -1179,11 +1214,18 @@
       }
       drawTransparent(sea.water);
     }
+    const kitchen = NoonKitchen.renderer({buffer,draw,drawPoints,drawTransparent,
+      release:mesh=>gl.deleteBuffer(mesh.handle),dynamic:gl.DYNAMIC_DRAW});
     let hills;
     let lastSky = '';
     let lastSeason = null;
     return function render(minute, distance, cam, aspect, seconds, season) {
+      const boundary=Math.min(Math.abs(minute-W.kitchen.minute),Math.abs(minute-W.kitchen.minute-W.kitchen.duration));
+      // Ease the change of scale during continuous travel. Direct previews start clear.
+      const glow=experience && experience.minute>=W.kitchen.minute && minute>=W.kitchen.minute && minute<W.kitchen.minute+1 ? 0 : W.smooth(W.clamp(1-boundary*20,0,1));
+      gl.uniform1f(uniforms.noonGlow,glow);
       const ordinarySky = lighting(minute);
+      if (!cam.kitchen) kitchen.clear();
       const seaAmount = MintSea.influence(cam.target);
       const valleyAmount = Valley.influence(cam.target);
       // Keep the moon above the valley only, including the approach and departure.
@@ -1220,6 +1262,14 @@
         gl.uniform4f(uniforms.trackLamp,pos[0],pos[2],dir[0],dir[2]);
         sky.light=blend(sky.light,[.26,.46,.83],east);
         sky.horizon=blend(sky.horizon,[135,127,177],east);
+      }
+      if(cam.kitchen){
+        sky.top=[135,195,196]; sky.horizon=[255,235,193];
+        sky.light=[1.01,1.01,.98];
+      }
+      if(glow){
+        sky.top=blend(sky.top,[255,233,183],glow);
+        sky.horizon=blend(sky.horizon,[255,233,183],glow);
       }
       const backdrop = 'linear-gradient(rgb(' + rgb(sky.top) + '),rgb(' + rgb(sky.horizon) + ') 69%)';
       if (lastSky !== backdrop) {
@@ -1264,6 +1314,16 @@
         gl.uniform2f(uniforms.valleyPhase,Math.sin(phase),Math.cos(phase));
         gl.uniform3fv(uniforms.valleyEye,W.sub(cam.eye,[W.dream.basin[0],0,W.dream.basin[1]]));
         gl.uniform3fv(uniforms.floorDrift,Valley.floorDrift(seaSeconds));
+      }
+      if(cam.kitchen){
+        gl.uniform1f(uniforms.kitchenLight,1);
+        gl.uniform3fv(uniforms.sun,W.unit([-.53,.82,-.48]));
+        gl.uniform1f(uniforms.fogStart,view==='cabin'?29:77);
+        gl.uniform1f(uniforms.fogRange,view==='cabin'?83:110);
+        kitchen.paint(cam,seaSeconds,distance,view==='aerial',engine,coach);
+        gl.uniform1f(uniforms.kitchenLight,0);
+        if(view==='cabin')drawCabin(aspect,sky,seconds);
+        return;
       }
       const phaseA=seaSeconds*.15,phaseB=1.7-seaSeconds*.125,shinePhase=seaSeconds*.025-.2;
       gl.uniform4f(uniforms.seaPhase,Math.sin(phaseA),Math.cos(phaseA),Math.sin(phaseB),Math.cos(phaseB));

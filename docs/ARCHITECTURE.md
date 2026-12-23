@@ -15,6 +15,7 @@
 | `world.js` | 全局词法常量 `RailwayWorld`；闭合线路、时刻插值、地形、地物、轨道和车体网格 |
 | `seasons.js` | `RailwaySeasons`；四天轮换、季节材质和光照参数、薄雾、余晖、春花和局部飘雪 |
 | `mint-sea.js` | `MintSea`；薄荷海静态网格、鱼群、鳐鱼和场景影响范围 |
+| `kitchen.js` | `NoonKitchen`，沿用主线里程，建立独立桌面坐标、厨房网格、镜头和动画。按镜头周围的分钟段加载并释放缓冲。 |
 | `dream-valley.js` | `DreamValley`；眠云谷灯、云层和星空云纹数据、局部光照影响与分段俯视取景 |
 | `cabin.js` | `CabinScene`；窗台、可替换的三处立体前景及热茶蒸汽 |
 | `keepsakes.js` | 书信编辑、TXT 导出、明信片相册与弹窗 |
@@ -24,7 +25,7 @@
 | `build.mjs` | Node.js 构建；白名单复制源文件并替换 SW 版本 |
 | `.github/workflows/pages.yml` | `main` 推送后构建和部署 GitHub Pages |
 
-脚本顺序：`launch.js → app-install.js → world.js → seasons.js → mint-sea.js → dream-valley.js → cabin.js → vendor/supabase.js → post-config.js → post-cloud.js → post.js → keepsakes.js → railway.js`。所有 `defer` 脚本在 DOM 解析后执行。世界数据必须早于季节、两处景观和车窗前景，这些模块必须早于主渲染器。
+脚本顺序：`launch.js → app-install.js → world.js → seasons.js → mint-sea.js → dream-valley.js → kitchen.js → cabin.js → vendor/supabase.js → post-config.js → post-cloud.js → post.js → keepsakes.js → railway.js`。所有 `defer` 脚本在 DOM 解析后执行。世界数据必须早于季节、各处景观和车窗前景，这些模块必须早于主渲染器。
 
 没有模块打包器；`RailwayWorld`、`MintSea`、`CabinScene` 是脚本之间共享的顶层词法绑定，不应假设它们等同于 `window` 属性。
 
